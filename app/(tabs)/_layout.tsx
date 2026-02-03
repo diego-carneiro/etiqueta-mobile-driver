@@ -1,7 +1,7 @@
-import { Tabs } from 'expo-router';
-import { Home, Calendar, User } from 'lucide-react-native';
-import { Colors, IconSizes } from '@/src/constants/Styles';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Tabs } from "expo-router";
+import { Home, Calendar, User } from "lucide-react-native";
+import { Colors, IconSizes } from "@/src/constants/Styles";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
@@ -9,7 +9,7 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerShown: false, 
+        headerShown: false,
         tabBarActiveTintColor: Colors.primary,
         tabBarInactiveTintColor: Colors.textSecondary,
         tabBarStyle: {
@@ -18,11 +18,11 @@ export default function TabLayout() {
           borderTopColor: Colors.border,
           paddingTop: 8,
           paddingBottom: insets.bottom,
-          height: 60 + insets.bottom,
+          height: 80 + insets.bottom,
         },
         tabBarLabelStyle: {
           fontSize: 12,
-          fontWeight: '600',
+          fontWeight: "600",
           marginTop: 4,
         },
         tabBarIconStyle: {
@@ -31,13 +31,13 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen
-        name="index"
+        name="home"
         options={{
-          title: 'Home',
+          title: "Home",
           tabBarIcon: ({ color, focused }) => (
-            <Home 
-              color={color} 
-              size={IconSizes.md} 
+            <Home
+              color={color}
+              size={IconSizes.md}
               strokeWidth={focused ? 2.5 : 2}
             />
           ),
@@ -47,11 +47,11 @@ export default function TabLayout() {
       <Tabs.Screen
         name="history"
         options={{
-          title: 'Histórico',
+          title: "Histórico",
           tabBarIcon: ({ color, focused }) => (
-            <Calendar 
-              color={color} 
-              size={IconSizes.md} 
+            <Calendar
+              color={color}
+              size={IconSizes.md}
               strokeWidth={focused ? 2.5 : 2}
             />
           ),
@@ -61,11 +61,11 @@ export default function TabLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Perfil',
+          title: "Perfil",
           tabBarIcon: ({ color, focused }) => (
-            <User 
-              color={color} 
-              size={IconSizes.md} 
+            <User
+              color={color}
+              size={IconSizes.md}
               strokeWidth={focused ? 2.5 : 2}
             />
           ),

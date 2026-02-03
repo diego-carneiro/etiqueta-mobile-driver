@@ -1,40 +1,70 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Alert } from 'react-native';
-import { ChevronLeft, Menu, Bell, Flag, LogOut } from 'lucide-react-native';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights, Shadows, IconSizes } from '@/src/constants/Styles';
-import { useRouter } from 'expo-router';
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+  Modal,
+  Animated,
+} from "react-native";
+import { Bell, Flag, LogOut, X, AlertCircle } from "lucide-react-native";
+import {
+  Colors,
+  Spacing,
+  BorderRadius,
+  FontSizes,
+  FontWeights,
+  Shadows,
+  IconSizes,
+} from "@/src/constants/Styles";
+import { useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [fadeAnim] = useState(new Animated.Value(0));
 
-  const handleLogout = () => {
-    Alert.alert(
-      'Sair do Perfil',
-      'Deseja realmente sair?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { 
-          text: 'Sair', 
-          style: 'destructive',
-          onPress: () => router.replace('/(auth)/login')
-        }
-      ]
-    );
+  const handleLogoutPress = () => {
+    setShowLogoutModal(true);
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: true,
+    }).
+    start();
+  };
+
+  const handleCloseModal = () => {
+    Animated.timing(fadeAnim, {
+      toValue: 0,
+      duration: 150,
+      useNativeDriver: true,
+    }).start(() => {
+      setShowLogoutModal(false);
+    });
+  };
+
+  const handleConfirmLogout = async () => {
+    try {
+      await AsyncStorage.removeItem("userToken");
+      await AsyncStorage.removeItem("userData");
+      handleCloseModal();
+      setTimeout(() => {
+        router.replace("/(auth)/login");
+      }, 200);
+    } catch (error) {
+      console.error("Erro ao fazer logout:", error);
+    }
   };
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.headerButton}>
-          <ChevronLeft color={Colors.textPrimary} size={IconSizes.lg} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Perfil</Text>
-        <TouchableOpacity style={styles.headerButton}>
-          <Menu color={Colors.textPrimary} size={IconSizes.lg} />
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+      >
         <View style={styles.profileCard}>
           <View style={styles.avatarContainer}>
             <View style={styles.avatar}>
@@ -49,20 +79,13 @@ export default function ProfileScreen() {
 
           <View style={styles.statsContainer}>
             <View style={styles.statItem}>
-              <View style={styles.statIconContainer}>
-                <Text style={styles.statIcon}>🚗</Text>
-              </View>
               <Text style={styles.statLabel}>Veículos cadastrados</Text>
               <Text style={styles.statValue}>1</Text>
-              <Text style={styles.statDetail}>Fiat Argo 2023</Text>
             </View>
 
             <View style={styles.statDivider} />
 
             <View style={styles.statItem}>
-              <View style={styles.statIconContainer}>
-                <Text style={styles.statIcon}>🏷️</Text>
-              </View>
               <Text style={styles.statLabel}>Números de etiquetas</Text>
               <Text style={styles.statValue}>3</Text>
             </View>
@@ -91,13 +114,86 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={handleLogoutPress}
+        >
           <LogOut color={Colors.cardBg} size={IconSizes.md} strokeWidth={2.5} />
           <Text style={styles.logoutText}>Sair do perfil</Text>
         </TouchableOpacity>
-
-        <View style={styles.bottomSpacer} />
       </ScrollView>
+
+      <Modal
+        visible={showLogoutModal}
+        transparent={true}
+        animationType="none"
+        onRequestClose={handleCloseModal}
+      >
+        <Animated.View
+          style={[
+            styles.modalOverlay,
+            {
+              opacity: fadeAnim,
+            },
+          ]}
+        >
+          <TouchableOpacity
+            style={styles.modalBackdrop}
+            activeOpacity={1}
+            onPress={handleCloseModal}
+          />
+
+          <Animated.View
+            style={[
+              styles.modalContent,
+              {
+                opacity: fadeAnim,
+                transform: [
+                  {
+                    scale: fadeAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.9, 1],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            {/* Ícone de alerta */}
+            <View style={styles.modalIconContainer}>
+              <View style={styles.modalIconCircle}>
+                <AlertCircle color="#DC2626" size={40} strokeWidth={2} />
+              </View>
+            </View>
+
+            {/* Título e descrição */}
+            <Text style={styles.modalTitle}>Sair do Perfil</Text>
+            <Text style={styles.modalDescription}>
+              Tem certeza que deseja sair? Você precisará fazer login novamente.
+            </Text>
+
+            {/* Botões */}
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={styles.modalButtonCancel}
+                onPress={handleCloseModal}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.modalButtonCancelText}>Cancelar</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.modalButtonConfirm}
+                onPress={handleConfirmLogout}
+                activeOpacity={0.8}
+              >
+                <LogOut color="#FFFFFF" size={18} strokeWidth={2.5} />
+                <Text style={styles.modalButtonConfirmText}>Sair</Text>
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        </Animated.View>
+      </Modal>
     </View>
   );
 }
@@ -108,34 +204,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
 
-  header: {
-    backgroundColor: Colors.cardBg,
-    paddingTop: 56,
-    paddingBottom: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  headerButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: FontSizes.lg,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
-  },
-
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     padding: Spacing.lg,
+    paddingTop: 90,
   },
 
   profileCard: {
@@ -143,7 +217,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     padding: Spacing.lg,
     marginBottom: Spacing.lg,
-    alignItems: 'center',
+    alignItems: "center",
     ...Shadows.card,
   },
 
@@ -155,14 +229,14 @@ const styles = StyleSheet.create({
     height: 120,
     borderRadius: 60,
     backgroundColor: Colors.badgeNeutral,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 4,
     borderColor: Colors.cardBg,
     ...Shadows.button,
   },
   avatarIcon: {
-    alignItems: 'center',
+    alignItems: "center",
   },
   avatarIconHead: {
     width: 36,
@@ -187,30 +261,18 @@ const styles = StyleSheet.create({
   },
 
   statsContainer: {
-    flexDirection: 'row',
-    width: '100%',
+    flexDirection: "row",
+    width: "100%",
     gap: Spacing.md,
   },
   statItem: {
     flex: 1,
-    alignItems: 'center',
-  },
-  statIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: Colors.badgeNeutral,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.sm,
-  },
-  statIcon: {
-    fontSize: FontSizes.xl,
+    alignItems: "center",
   },
   statLabel: {
     fontSize: FontSizes.xs,
     color: Colors.textSecondary,
-    textAlign: 'center',
+    textAlign: "center",
     marginBottom: 4,
   },
   statValue: {
@@ -218,11 +280,6 @@ const styles = StyleSheet.create({
     fontWeight: FontWeights.bold,
     color: Colors.textPrimary,
     marginBottom: 2,
-  },
-  statDetail: {
-    fontSize: FontSizes.xs,
-    color: Colors.textLight,
-    textAlign: 'center',
   },
   statDivider: {
     width: 1,
@@ -246,8 +303,8 @@ const styles = StyleSheet.create({
     ...Shadows.card,
   },
   menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     padding: Spacing.md,
   },
   menuIconContainer: {
@@ -255,8 +312,8 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 20,
     backgroundColor: Colors.badgeNeutral,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginRight: Spacing.md,
   },
   menuText: {
@@ -274,10 +331,11 @@ const styles = StyleSheet.create({
   logoutButton: {
     backgroundColor: Colors.badgeDark,
     borderRadius: BorderRadius.lg,
+    marginTop: 70,
     padding: Spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: Spacing.sm,
     ...Shadows.button,
   },
@@ -287,7 +345,94 @@ const styles = StyleSheet.create({
     fontWeight: FontWeights.bold,
   },
 
-  bottomSpacer: {
-    height: Spacing.lg,
+  // Estilos do Modal Moderno
+  modalOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalBackdrop: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+  },
+  modalContent: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    padding: Spacing.xl,
+    marginHorizontal: Spacing.lg,
+    width: "85%",
+    maxWidth: 400,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  modalIconContainer: {
+    alignItems: "center",
+    marginBottom: Spacing.lg,
+  },
+  modalIconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: "#FEE2E2",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: FontWeights.bold,
+    color: "#1E293B",
+    textAlign: "center",
+    marginBottom: Spacing.sm,
+  },
+  modalDescription: {
+    fontSize: FontSizes.md,
+    color: "#64748B",
+    textAlign: "center",
+    lineHeight: 22,
+    marginBottom: Spacing.xl,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  modalButtonCancel: {
+    flex: 1,
+    backgroundColor: "#F1F5F9",
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalButtonCancelText: {
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.bold,
+    color: "#475569",
+  },
+  modalButtonConfirm: {
+    flex: 1,
+    backgroundColor: "#DC2626",
+    paddingVertical: 14,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    shadowColor: "#DC2626",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  modalButtonConfirmText: {
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.bold,
+    color: "#FFFFFF",
   },
 });

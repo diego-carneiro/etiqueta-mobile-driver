@@ -1,33 +1,54 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights, Shadows } from '@/src/constants/Styles';
-import { useRouter } from 'expo-router';
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  Image,
+  Alert,
+  ActivityIndicator,
+} from "react-native";
+import {
+  Colors,
+  Spacing,
+  BorderRadius,
+  FontSizes,
+  FontWeights,
+  Shadows,
+} from "@/src/constants/Styles";
+import { useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = () => {
-    router.replace('/(tabs)');
+  const handleLogin = async () => {
+    router.replace("/(tabs)/home");
   };
 
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <View style={styles.content}>
+        {/* Logo Container - Flex 1 para ocupar espaço disponível */}
         <View style={styles.logoContainer}>
-          <View style={styles.logo}>
-            <Text style={styles.logoText}>🚗</Text>
-          </View>
-          <Text style={styles.appName}>Etiqueta Digital</Text>
+          <Image
+            source={require("../../assets/images/big-icon.png")}
+            style={styles.logo}
+            resizeMode="contain"
+          />
         </View>
 
+        {/* Form Container - Flex 0 para manter tamanho fixo */}
         <View style={styles.formContainer}>
-          <Text style={styles.formTitle}>Login</Text>
-
           <View style={styles.inputContainer}>
             <TextInput
               style={styles.input}
@@ -38,6 +59,7 @@ export default function LoginScreen() {
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
+              editable={!isLoading}
             />
           </View>
 
@@ -50,15 +72,27 @@ export default function LoginScreen() {
               onChangeText={setPassword}
               secureTextEntry
               autoComplete="password"
+              editable={!isLoading}
             />
           </View>
 
-          <TouchableOpacity style={styles.forgotPassword}>
+          <TouchableOpacity style={styles.forgotPassword} disabled={isLoading}>
             <Text style={styles.forgotPasswordText}>Esqueceu a senha?</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.loginButton} onPress={handleLogin}>
-            <Text style={styles.loginButtonText}>Entrar</Text>
+          <TouchableOpacity
+            style={[
+              styles.loginButton,
+              isLoading && styles.loginButtonDisabled,
+            ]}
+            onPress={handleLogin}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <ActivityIndicator color={Colors.cardBg} />
+            ) : (
+              <Text style={styles.loginButtonText}>Entrar</Text>
+            )}
           </TouchableOpacity>
 
           <View style={styles.divider}>
@@ -67,13 +101,17 @@ export default function LoginScreen() {
             <View style={styles.dividerLine} />
           </View>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.registerButton}
-            onPress={() => router.push('/(auth)/register')}
+            onPress={() => router.push("/(auth)/register")}
+            disabled={isLoading}
           >
             <Text style={styles.registerButtonText}>Criar nova conta</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Spacer inferior para balancear */}
+        <View style={styles.bottomSpacer} />
       </View>
     </KeyboardAvoidingView>
   );
@@ -82,56 +120,37 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: "#E5E5E5",
   },
-
   content: {
     flex: 1,
-    justifyContent: 'center',
     paddingHorizontal: Spacing.lg,
+    justifyContent: "center",
   },
 
   logoContainer: {
-    alignItems: 'center',
-    marginBottom: Spacing.xxl + Spacing.lg,
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    minHeight: 120,
   },
   logo: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.md,
-    ...Shadows.button,
-  },
-  logoText: {
-    fontSize: 40,
-  },
-  appName: {
-    fontSize: FontSizes.xxxl,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
-    marginBottom: Spacing.xs,
-  },
-  subtitle: {
-    fontSize: FontSizes.sm,
-    color: Colors.textSecondary,
-    textAlign: 'center',
+    width: "70%",
+    maxWidth: 260,
+    height: undefined,
+    aspectRatio: 1,
   },
 
   formContainer: {
+    flex: 0,
     backgroundColor: Colors.cardBg,
     borderRadius: BorderRadius.lg,
     padding: Spacing.lg,
     ...Shadows.card,
   },
-  formTitle: {
-    fontSize: FontSizes.xxl,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
-    marginBottom: Spacing.lg,
-    textAlign: 'center',
+
+  bottomSpacer: {
+    flex: 0.4,
   },
 
   inputContainer: {
@@ -148,7 +167,7 @@ const styles = StyleSheet.create({
   },
 
   forgotPassword: {
-    alignSelf: 'flex-end',
+    alignSelf: "center",
     marginBottom: Spacing.lg,
   },
   forgotPasswordText: {
@@ -161,8 +180,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     borderRadius: BorderRadius.md,
     padding: Spacing.md,
-    alignItems: 'center',
+    alignItems: "center",
     ...Shadows.button,
+  },
+  loginButtonDisabled: {
+    opacity: 0.6,
   },
   loginButtonText: {
     color: Colors.cardBg,
@@ -171,8 +193,8 @@ const styles = StyleSheet.create({
   },
 
   divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginVertical: Spacing.lg,
   },
   dividerLine: {
@@ -190,7 +212,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
     borderRadius: BorderRadius.md,
     padding: Spacing.md,
-    alignItems: 'center',
+    alignItems: "center",
     borderWidth: 1,
     borderColor: Colors.border,
   },
