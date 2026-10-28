@@ -71,6 +71,21 @@ export default function TabLayout() {
           ),
         }}
       />
+
+      <Tabs.Screen
+        name="termsOfUse"
+        options={{
+          href: null,
+          tabBarStyle: { display: "none" },
+        }}
+      />
+
+      <Tabs.Screen
+        name="vehicle/details"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -7,8 +7,11 @@ import {
   StyleSheet,
   Modal,
   Animated,
+  Alert,
+  Image,
 } from "react-native";
-import { Bell, Flag, LogOut, X, AlertCircle } from "lucide-react-native";
+import { Flag, LogOut, AlertCircle } from "lucide-react-native";
+import * as ImagePicker from "expo-image-picker";
 import {
   Colors,
   Spacing,
@@ -19,12 +22,59 @@ import {
   IconSizes,
 } from "@/src/constants/Styles";
 import { useRouter } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useQueryClient } from "@tanstack/react-query";
+import { authStorage } from "@/src/api/authStorage";
+import {
+  useCurrentCustomer,
+  useUploadCustomerProfilePhoto,
+} from "@/src/api/hooks/useCustomer";
+import { API_BASE_URL } from "@/src/api/axios";
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(0));
+  const [username, setUsername] = useState("Usuário");
+  const [customerId, setCustomerId] = useState("");
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [profileImageUri, setProfileImageUri] = useState<string | null>(null);
+  const { mutateAsync: uploadProfilePhoto, isPending: isUploadingPhoto } =
+    useUploadCustomerProfilePhoto();
+  const { data: customer } = useCurrentCustomer();
+
+  const vehicleCount = customer?.vehicles?.length ?? 0;
+  const labelCount =
+    customer?.vehicles?.reduce(
+      (total, vehicle) => total + (vehicle.labels?.length ?? 0),
+      0,
+    ) ?? 0;
+
+  useEffect(() => {
+    const loadProfileData = async () => {
+      const storedUsername = await authStorage.getUsername();
+      const storedUserId = await authStorage.getUserId();
+      const storedToken = await authStorage.getToken();
+
+      if (storedUsername) {
+        setUsername(storedUsername);
+      }
+
+      if (storedUserId) {
+        setCustomerId(storedUserId);
+      }
+
+      setAuthToken(storedToken);
+    };
+
+    loadProfileData();
+  }, []);
+
+  useEffect(() => {
+    if (customer?.name) {
+      setUsername(customer.name);
+    }
+  }, [customer?.name]);
 
   const handleLogoutPress = () => {
     setShowLogoutModal(true);
@@ -32,8 +82,7 @@ export default function ProfileScreen() {
       toValue: 1,
       duration: 200,
       useNativeDriver: true,
-    }).
-    start();
+    }).start();
   };
 
   const handleCloseModal = () => {
@@ -48,14 +97,81 @@ export default function ProfileScreen() {
 
   const handleConfirmLogout = async () => {
     try {
-      await AsyncStorage.removeItem("userToken");
-      await AsyncStorage.removeItem("userData");
+      await authStorage.clear();
+      queryClient.clear();
       handleCloseModal();
       setTimeout(() => {
         router.replace("/(auth)/login");
       }, 200);
     } catch (error) {
       console.error("Erro ao fazer logout:", error);
+    }
+  };
+
+  const handleOpenTerms = () => {
+    console.log("[Profile] abrir termos de uso");
+    router.push("/termsOfUse");
+  };
+
+  const handlePickProfileImage = async () => {
+    if (isUploadingPhoto) {
+      return;
+    }
+
+    if (!customerId) {
+      Alert.alert("Erro", "Não foi possível identificar o usuário para enviar a foto.");
+      return;
+    }
+
+    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    console.log("[ProfilePhoto] permissionResult:", permissionResult);
+    if (!permissionResult.granted) {
+      Alert.alert("Permissão necessária", "Permita o acesso à galeria para escolher uma foto.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (result.canceled || !result.assets?.length) {
+      console.log("[ProfilePhoto] seleção cancelada pelo usuário");
+      return;
+    }
+
+    const asset = result.assets[0];
+    console.log("[ProfilePhoto] asset selecionado:", {
+      uri: asset.uri,
+      fileName: asset.fileName,
+      mimeType: asset.mimeType,
+      fileSize: asset.fileSize,
+      width: asset.width,
+      height: asset.height,
+    });
+
+    try {
+      setProfileImageUri(asset.uri);
+
+      const payload = {
+        customerId,
+        imageUri: asset.uri,
+        fileName: asset.fileName ?? `profile-${Date.now()}.jpg`,
+        mimeType: asset.mimeType ?? "image/jpeg",
+      };
+      console.log("[ProfilePhoto] enviando upload com payload:", payload);
+
+      const uploadResponse = await uploadProfilePhoto(payload);
+      console.log("[ProfilePhoto] upload sucesso:", uploadResponse);
+    } catch (error: any) {
+      console.log("[ProfilePhoto] upload erro (raw):", error);
+      console.log("[ProfilePhoto] upload erro response:", error?.response?.data);
+      console.log("[ProfilePhoto] upload erro status:", error?.response?.status);
+      const message =
+        error?.response?.data?.message ?? "Não foi possível enviar a foto de perfil.";
+      Alert.alert("Erro no envio", message);
     }
   };
 
@@ -67,60 +183,78 @@ export default function ProfileScreen() {
       >
         <View style={styles.profileCard}>
           <View style={styles.avatarContainer}>
-            <View style={styles.avatar}>
-              <View style={styles.avatarIcon}>
-                <View style={styles.avatarIconHead} />
-                <View style={styles.avatarIconBody} />
-              </View>
-            </View>
+            <TouchableOpacity
+              style={styles.avatar}
+              activeOpacity={0.85}
+              onPress={handlePickProfileImage}
+              disabled={isUploadingPhoto}
+            >
+              {profileImageUri ? (
+                <Image source={{ uri: profileImageUri }} style={styles.avatarImage} />
+              ) : customer?.hasProfilePhoto && customerId && authToken ? (
+                <Image
+                  source={{
+                    uri: `${API_BASE_URL}/customers/${customerId}/profile-photo`,
+                    headers: { Authorization: `Bearer ${authToken}` },
+                  }}
+                  style={styles.avatarImage}
+                />
+              ) : (
+                <View style={styles.avatarIcon}>
+                  <View style={styles.avatarIconHead} />
+                  <View style={styles.avatarIconBody} />
+                </View>
+              )}
+            </TouchableOpacity>
+            <Text style={styles.avatarHint}>
+              {isUploadingPhoto ? "Enviando foto..." : "Toque para alterar foto"}
+            </Text>
           </View>
 
-          <Text style={styles.userName}>Rafael Fernando</Text>
+          <Text style={styles.userName}>{username}</Text>
 
           <View style={styles.statsContainer}>
             <View style={styles.statItem}>
               <Text style={styles.statLabel}>Veículos cadastrados</Text>
-              <Text style={styles.statValue}>1</Text>
+              <Text style={styles.statValue}>{vehicleCount}</Text>
             </View>
 
             <View style={styles.statDivider} />
 
             <View style={styles.statItem}>
               <Text style={styles.statLabel}>Números de etiquetas</Text>
-              <Text style={styles.statValue}>3</Text>
+              <Text style={styles.statValue}>{labelCount}</Text>
             </View>
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Configuração</Text>
-
-          <View style={styles.menuCard}>
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <Bell color={Colors.primary} size={IconSizes.md} />
-              </View>
-              <Text style={styles.menuText}>Notificação</Text>
-            </TouchableOpacity>
-
-            <View style={styles.menuDivider} />
-
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <Flag color={Colors.primary} size={IconSizes.md} />
-              </View>
-              <Text style={styles.menuText}>Termos de uso</Text>
-            </TouchableOpacity>
+        <View style={styles.bottomActions}>
+          <View style={styles.section}>
+            <View style={styles.menuCard}>
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={handleOpenTerms}
+              >
+                <View style={styles.menuIconContainer}>
+                  <Flag color={Colors.primary} size={IconSizes.md} />
+                </View>
+                <Text style={styles.menuText}>Termos de uso e privacidade</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
 
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={handleLogoutPress}
-        >
-          <LogOut color={Colors.cardBg} size={IconSizes.md} strokeWidth={2.5} />
-          <Text style={styles.logoutText}>Sair do perfil</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={handleLogoutPress}
+          >
+            <LogOut
+              color={Colors.cardBg}
+              size={IconSizes.md}
+              strokeWidth={2.5}
+            />
+            <Text style={styles.logoutText}>Sair do perfil</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
 
       <Modal
@@ -208,6 +342,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    flexGrow: 1,
     padding: Spacing.lg,
     paddingTop: 90,
   },
@@ -235,6 +370,11 @@ const styles = StyleSheet.create({
     borderColor: Colors.cardBg,
     ...Shadows.button,
   },
+  avatarImage: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 60,
+  },
   avatarIcon: {
     alignItems: "center",
   },
@@ -251,6 +391,12 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     backgroundColor: Colors.textSecondary,
+  },
+  avatarHint: {
+    marginTop: Spacing.sm,
+    fontSize: FontSizes.xs,
+    color: Colors.textSecondary,
+    textAlign: "center",
   },
 
   userName: {
@@ -287,14 +433,12 @@ const styles = StyleSheet.create({
     marginVertical: Spacing.sm,
   },
 
-  section: {
-    marginBottom: Spacing.lg,
+  bottomActions: {
+    marginTop: "auto",
+    paddingBottom: Spacing.sm,
   },
-  sectionTitle: {
-    fontSize: FontSizes.lg,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
-    marginBottom: Spacing.md,
+  section: {
+    marginBottom: Spacing.sm,
   },
 
   menuCard: {
@@ -331,7 +475,7 @@ const styles = StyleSheet.create({
   logoutButton: {
     backgroundColor: Colors.badgeDark,
     borderRadius: BorderRadius.lg,
-    marginTop: 70,
+    marginTop: Spacing.md,
     padding: Spacing.md,
     flexDirection: "row",
     alignItems: "center",
@@ -387,7 +531,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 24,
     fontWeight: FontWeights.bold,
-    color: "#1E293B",
+    color: "#0F172A",
     textAlign: "center",
     marginBottom: Spacing.sm,
   },

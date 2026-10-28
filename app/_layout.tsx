@@ -1,32 +1,26 @@
-import { Stack } from "expo-router";
+import { Stack, useRouter, useSegments } from "expo-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState, useCallback } from "react";
 import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-// import AsyncStorage from "@react-native-async-storage/async-storage";
-// import { useRouter, useSegments } from "expo-router";
 
 import { queryClient } from "../src/api/queryClient";
+import { authStorage, isApprovalStatusApproved } from "../src/api/authStorage";
 import Splash from "./Splash";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
-  // const [isCheckingAuth, setIsCheckingAuth] = useState(true);
-  // const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const router = useRouter();
+  const segments = useSegments();
 
-  // const router = useRouter();
-  // const segments = useSegments();
-
-  // Preparação inicial (splash screen)
   useEffect(() => {
     async function prepare() {
       try {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-      } catch (e) {
-        console.warn(e);
+        await new Promise((resolve) => setTimeout(resolve, 800));
       } finally {
         setReady(true);
       }
@@ -35,62 +29,54 @@ export default function RootLayout() {
     prepare();
   }, []);
 
-  // ========== AUTENTICAÇÃO (COMENTADO PARA TESTES) ==========
-  /*
-  // Verificação de autenticação
   useEffect(() => {
-    checkAuth();
-  }, []);
-
-  const checkAuth = async () => {
-    try {
-      console.log('🔍 Verificando autenticação...');
-      const token = await AsyncStorage.getItem('userToken');
-      console.log('🔑 Token encontrado:', token ? 'SIM' : 'NÃO');
-      setIsAuthenticated(!!token);
-    } catch (error) {
-      console.error('❌ Erro ao verificar autenticação:', error);
-      setIsAuthenticated(false);
-    } finally {
-      setIsCheckingAuth(false);
-      console.log('✅ Verificação concluída');
-    }
-  };
-
-  // Redirecionamento baseado em autenticação
-  useEffect(() => {
-    if (isCheckingAuth || !ready) {
-      console.log('⏳ Aguardando preparação...');
+    if (!ready) {
       return;
     }
 
-    const inAuthGroup = segments[0] === '(auth)';
-    console.log('📍 Segmentos:', segments);
-    console.log('🔐 Autenticado:', isAuthenticated);
-    console.log('🚪 Em (auth):', inAuthGroup);
+    async function syncAuthWithRoute() {
+      try {
+        const token = await authStorage.getToken();
+        const isAuthenticated = !!token;
+        const inAuthGroup = segments[0] === "(auth)";
+        const onPendingApprovalScreen = segments[1] === "pending-approval";
 
-    if (!isAuthenticated && !inAuthGroup) {
-      // Não autenticado tentando acessar área protegida
-      console.log('➡️ Redirecionando para LOGIN');
-      router.replace('/(auth)/login');
-    } else if (isAuthenticated && inAuthGroup) {
-      // Autenticado tentando acessar login
-      console.log('➡️ Redirecionando para HOME');
-      router.replace('/(tabs)/home');
+        if (!isAuthenticated && !inAuthGroup) {
+          router.replace("/(auth)/login");
+          return;
+        }
+
+        if (isAuthenticated) {
+          const approvalStatusDescription =
+            await authStorage.getApprovalStatusDescription();
+
+          if (!isApprovalStatusApproved(approvalStatusDescription)) {
+            if (!onPendingApprovalScreen) {
+              router.replace("/(auth)/pending-approval");
+            }
+            return;
+          }
+
+          if (inAuthGroup) {
+            router.replace("/(tabs)/home");
+            return;
+          }
+        }
+      } finally {
+        setIsCheckingAuth(false);
+      }
     }
-  }, [isAuthenticated, segments, isCheckingAuth, ready]);
-  */
-  // ========== FIM DA AUTENTICAÇÃO ==========
+
+    syncAuthWithRoute();
+  }, [ready, segments, router]);
 
   const onLayoutRootView = useCallback(async () => {
-    if (ready) {
-      // Removido && !isCheckingAuth para não depender da auth
+    if (ready && !isCheckingAuth) {
       await SplashScreen.hideAsync();
     }
-  }, [ready]);
+  }, [ready, isCheckingAuth]);
 
-  // Mostra splash apenas enquanto prepara (sem verificar auth)
-  if (!ready) {
+  if (!ready || isCheckingAuth) {
     return <Splash />;
   }
 

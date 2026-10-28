@@ -10,6 +10,7 @@ import {
   Image,
   Alert,
   ActivityIndicator,
+  Keyboard,
 } from "react-native";
 import {
   Colors,
@@ -19,17 +20,53 @@ import {
   FontWeights,
   Shadows,
 } from "@/src/constants/Styles";
+import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
+import { isApprovalStatusApproved } from "@/src/api/authStorage";
 import { useRouter } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export default function LoginScreen() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const { mutateAsync: login, isPending: isLoading } = useLoginAuth();
+
+  React.useEffect(() => {
+    const showSub = Keyboard.addListener("keyboardDidShow", () => {
+      setIsKeyboardVisible(true);
+    });
+    const hideSub = Keyboard.addListener("keyboardDidHide", () => {
+      setIsKeyboardVisible(false);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const handleLogin = async () => {
-    router.replace("/(tabs)/home");
+    if (!email.trim() || !password) {
+      Alert.alert("Campos obrigatórios", "Informe e-mail e senha.");
+      return;
+    }
+
+    try {
+      const data = await login({
+        email: email.trim(),
+        password,
+      });
+
+      if (isApprovalStatusApproved(data.approvalStatusDescription)) {
+        router.replace("/(tabs)/home");
+      } else {
+        router.replace("/(auth)/pending-approval");
+      }
+    } catch (error: any) {
+      const message =
+        error?.response?.data?.message ?? "Não foi possível realizar login.";
+      Alert.alert("Erro no login", message);
+    }
   };
 
   return (
@@ -37,18 +74,28 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <View style={styles.content}>
-        {/* Logo Container - Flex 1 para ocupar espaço disponível */}
-        <View style={styles.logoContainer}>
-          <Image
-            source={require("../../assets/images/big-icon.png")}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-        </View>
+      <View
+        style={[
+          styles.content,
+          isKeyboardVisible && styles.contentKeyboardVisible,
+        ]}
+      >
+        {!isKeyboardVisible && (
+          <View style={styles.logoContainer}>
+            <Image
+              source={require("../../assets/images/big-icon.png")}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+          </View>
+        )}
 
-        {/* Form Container - Flex 0 para manter tamanho fixo */}
-        <View style={styles.formContainer}>
+        <View
+          style={[
+            styles.formContainer,
+            isKeyboardVisible && styles.formContainerKeyboardVisible,
+          ]}
+        >
           <View style={styles.inputContainer}>
             <TextInput
               style={styles.input}
@@ -110,8 +157,6 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Spacer inferior para balancear */}
-        <View style={styles.bottomSpacer} />
       </View>
     </KeyboardAvoidingView>
   );
@@ -120,19 +165,21 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#E5E5E5",
+    backgroundColor: "#F8FAFC",
   },
   content: {
     flex: 1,
     paddingHorizontal: Spacing.lg,
     justifyContent: "center",
   },
+  contentKeyboardVisible: {
+    justifyContent: "flex-start",
+    paddingTop: Spacing.xxl,
+  },
 
   logoContainer: {
-    flex: 1,
-    justifyContent: "center",
     alignItems: "center",
-    minHeight: 120,
+    marginBottom: Spacing.lg,
   },
   logo: {
     width: "70%",
@@ -148,9 +195,8 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     ...Shadows.card,
   },
-
-  bottomSpacer: {
-    flex: 0.4,
+  formContainerKeyboardVisible: {
+    marginTop: Spacing.lg,
   },
 
   inputContainer: {

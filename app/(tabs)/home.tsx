@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   Platform,
+  ActivityIndicator,
 } from "react-native";
 import {
   Colors,
@@ -16,65 +17,137 @@ import {
 } from "@/src/constants/Styles";
 import { useRouter } from "expo-router";
 import { Car } from "lucide-react-native";
+import { authStorage } from "@/src/api/authStorage";
+import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
+import {
+  getMainVehicle,
+  getLatestLabel,
+  getSoonestItem,
+  getDaysUntil,
+  findLabelItem,
+} from "@/src/utils/vehicleMaintenance";
 
 export default function HomeScreen() {
   const router = useRouter();
+  const [username, setUsername] = useState("Usuário");
+  const { data: customer, isLoading } = useCurrentCustomer();
+
+  useEffect(() => {
+    const loadUsername = async () => {
+      const storedUsername = await authStorage.getUsername();
+      if (storedUsername) {
+        setUsername(storedUsername);
+      }
+    };
+
+    loadUsername();
+  }, []);
+
+  useEffect(() => {
+    if (customer?.name) {
+      setUsername(customer.name);
+    }
+  }, [customer?.name]);
+
+  const vehicle = getMainVehicle(customer);
+  const latestLabel = getLatestLabel(vehicle);
+  const soonestItem = getSoonestItem(latestLabel);
+  const daysUntilChange = getDaysUntil(soonestItem?.nextChangeDate);
+  const motorOilItem = findLabelItem(latestLabel, "óleo motor");
 
   return (
     <View style={styles.container}>
       <View style={styles.headerContainer}>
         <View style={styles.header}>
           <Text style={styles.headerSubtitle}>Bem-vindo de volta,</Text>
-          <Text style={styles.headerTitle}>Rafael Fernando</Text>
+          <Text style={styles.headerTitle}>{username}</Text>
         </View>
         <View style={styles.headerCurve} />
       </View>
 
-      <View style={styles.content}>
-        {/* Card do veículo redesenhado */}
-        <View style={styles.vehicleCard}>
-          <View style={styles.vehicleIconContainer}>
-            <Car color="#1E293B" size={32} strokeWidth={2} />
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator color={Colors.primary} size="large" />
+        </View>
+      ) : !vehicle ? (
+        <View style={styles.content}>
+          <View style={styles.emptyState}>
+            <Car color={Colors.textSecondary} size={40} strokeWidth={2} />
+            <Text style={styles.emptyStateText}>
+              Nenhum veículo cadastrado ainda.
+            </Text>
           </View>
+        </View>
+      ) : (
+        <View style={styles.content}>
+          <View style={styles.vehicleCard}>
+            <View style={styles.vehicleIconContainer}>
+              <Car color="#0F172A" size={32} strokeWidth={2} />
+            </View>
 
-          <View style={styles.vehicleInfo}>
-            <Text style={styles.vehicleModel}>Fiat Argo</Text>
-            <View style={styles.plateContainer}>
-              <View style={styles.plateBorder}>
-                <Text style={styles.plateText}>RVB2E03</Text>
+            <View style={styles.vehicleInfo}>
+              <Text style={styles.vehicleModel}>{vehicle.model}</Text>
+              <View style={styles.plateContainer}>
+                <View style={styles.plateBorder}>
+                  <Text style={styles.plateText}>{vehicle.licensePlate}</Text>
+                </View>
               </View>
             </View>
           </View>
-        </View>
 
-        <View style={styles.counterSection}>
-          <View style={styles.counterOuterCircle}>
-            <View style={styles.counterInnerCircle}>
-              <View style={styles.counterContent}>
-                <Text style={styles.counterNumber}>4</Text>
-                <Text style={styles.counterLabel}>DIAS</Text>
-                <View style={styles.counterDivider} />
-                <Text style={styles.counterSubtext}>
-                  PARA A PRÓXIMA{"\n"}TROCA
-                </Text>
+          {motorOilItem && (
+            <View style={styles.badgesRow}>
+              {[
+                motorOilItem.brand,
+                motorOilItem.viscosity,
+                motorOilItem.composition,
+                motorOilItem.packageType,
+              ]
+                .filter(Boolean)
+                .map((label) => (
+                  <View key={label} style={styles.badge}>
+                    <Text style={styles.badgeText}>{label}</Text>
+                  </View>
+                ))}
+            </View>
+          )}
+
+          <View style={styles.counterSection}>
+            <View style={styles.counterOuterCircle}>
+              <View style={styles.counterInnerCircle}>
+                <View style={styles.counterContent}>
+                  <Text style={styles.counterNumber}>
+                    {daysUntilChange ?? "-"}
+                  </Text>
+                  <Text style={styles.counterLabel}>DIAS</Text>
+                  <View style={styles.counterDivider} />
+                  <Text style={styles.counterSubtext}>
+                    PARA A PRÓXIMA{"\n"}TROCA
+                  </Text>
+                </View>
               </View>
             </View>
           </View>
-        </View>
 
-        <TouchableOpacity
-          style={styles.detailsButton}
-          onPress={() => router.push("/vehicle/details")}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.detailsButtonText}>
-            Ver mais detalhes do veículo
-          </Text>
-          <View style={styles.detailsArrow}>
-            <Text style={styles.arrowIcon}>→</Text>
-          </View>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            style={styles.detailsButton}
+            onPress={() =>
+              router.push({
+                pathname: "/vehicle/details",
+                params: { vehicleId: vehicle.id },
+              })
+            }
+            activeOpacity={0.8}
+          >
+            <Text style={styles.detailsButtonText}>
+              Ver mais detalhes do veículo
+            </Text>
+            <View style={styles.detailsArrow}>
+              <Text style={styles.arrowIcon}>→</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 }
@@ -86,7 +159,7 @@ const styles = StyleSheet.create({
   },
 
   headerContainer: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#0F172A",
     paddingTop: 70,
     paddingBottom: 80,
   },
@@ -124,6 +197,39 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xl,
     justifyContent: "space-between",
   },
+  loadingContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.md,
+  },
+  emptyStateText: {
+    fontSize: FontSizes.md,
+    color: Colors.textSecondary,
+    textAlign: "center",
+  },
+  badgesRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  badge: {
+    backgroundColor: Colors.badgeDark,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: BorderRadius.full,
+  },
+  badgeText: {
+    color: Colors.cardBg,
+    fontSize: FontSizes.xs,
+    fontWeight: FontWeights.semibold,
+  },
   vehicleCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
@@ -153,7 +259,7 @@ const styles = StyleSheet.create({
   vehicleModel: {
     fontSize: 18,
     fontWeight: FontWeights.bold,
-    color: "#1E293B",
+    color: "#0F172A",
     marginBottom: 6,
   },
   plateContainer: {
@@ -161,7 +267,7 @@ const styles = StyleSheet.create({
   },
   plateBorder: {
     borderWidth: 2,
-    borderColor: "#1E293B",
+    borderColor: "#0F172A",
     borderRadius: 6,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -170,7 +276,7 @@ const styles = StyleSheet.create({
   plateText: {
     fontSize: 14,
     fontWeight: FontWeights.bold,
-    color: "#1E293B",
+    color: "#0F172A",
     letterSpacing: 2,
     fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
   },
@@ -234,11 +340,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#1E293B",
+    backgroundColor: "#0F172A",
     paddingVertical: 18,
     paddingHorizontal: Spacing.lg,
     borderRadius: 16,
-    shadowColor: "#1E293B",
+    shadowColor: "#0F172A",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 12,

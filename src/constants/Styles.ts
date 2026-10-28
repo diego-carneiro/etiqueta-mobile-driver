@@ -84,7 +84,7 @@ export const Shadows = {
     elevation: 8,
   },
   floatingButton: {
-    shadowColor: '#2563EB',
+    shadowColor: '#1D4ED8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 12,

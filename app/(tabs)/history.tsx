@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
+  ActivityIndicator,
 } from "react-native";
 import {
   Colors,
@@ -15,40 +16,76 @@ import {
   Shadows,
 } from "@/src/constants/Styles";
 import { Calendar, Wrench } from "lucide-react-native";
+import { useLocalSearchParams } from "expo-router";
+import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
+import {
+  getMainVehicle,
+  getSortedLabels,
+  getSoonestItem,
+  formatDate,
+} from "@/src/utils/vehicleMaintenance";
+import type { Label } from "@/src/api/services/labelsService";
 
-export default function HistoryScreen() {
-  const generateMaintenanceHistory = () => {
-    const history = [];
-    const today = new Date();
+type TimelineEntry = {
+  id: string;
+  date: string;
+  title: string;
+  upcoming: boolean;
+};
 
-    const nextReview = new Date(today);
-    nextReview.setMonth(nextReview.getMonth() + 6);
-    // Este é o item mais recente/futuro (Index 0)
-    history.push({
-      id: 0,
-      date: nextReview.toLocaleDateString("pt-BR"),
-      status: "upcoming",
+const buildTimeline = (labels: Label[]): TimelineEntry[] => {
+  const entries: TimelineEntry[] = labels.map((label) => ({
+    id: label.id,
+    date: formatDate(label.createdAt),
+    title:
+      label.itemsApplied?.map((item) => item.maintenanceTypeName).join(" / ") ||
+      "Manutenção",
+    upcoming: false,
+  }));
+
+  const soonestItem = getSoonestItem(labels[0]);
+  if (soonestItem?.nextChangeDate) {
+    entries.unshift({
+      id: "upcoming",
+      date: formatDate(soonestItem.nextChangeDate),
       title: "Próxima revisão",
       upcoming: true,
     });
+  }
 
-    for (let i = 0; i < 8; i++) {
-      const date = new Date(today);
-      date.setMonth(date.getMonth() - i * 6);
+  return entries;
+};
 
-      history.push({
-        id: i + 1,
-        date: date.toLocaleDateString("pt-BR"),
-        status: "completed",
-        title: "Troca de óleo / Filtro de óleo",
-        upcoming: false,
-      });
-    }
+export default function HistoryScreen() {
+  const { vehicleId } = useLocalSearchParams<{ vehicleId?: string }>();
+  const { data: customer, isLoading } = useCurrentCustomer();
 
-    return history;
-  };
+  const vehicle = vehicleId
+    ? customer?.vehicles?.find((v) => v.id === vehicleId)
+    : getMainVehicle(customer);
 
-  const maintenanceHistory = generateMaintenanceHistory();
+  const sortedLabels = getSortedLabels(vehicle);
+  const maintenanceHistory = buildTimeline(sortedLabels);
+
+  if (isLoading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator color={Colors.primary} size="large" />
+      </View>
+    );
+  }
+
+  if (!vehicle || maintenanceHistory.length === 0) {
+    return (
+      <View style={styles.loadingContainer}>
+        <Text style={styles.emptyText}>
+          {!vehicle
+            ? "Nenhum veículo cadastrado ainda."
+            : "Nenhuma etiqueta registrada para este veículo."}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -121,6 +158,18 @@ const styles = StyleSheet.create({
     backgroundColor: "#F8FAFC",
     paddingTop: 76,
     paddingBottom: 30,
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: "#F8FAFC",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyText: {
+    fontSize: FontSizes.md,
+    color: Colors.textSecondary,
+    textAlign: "center",
+    paddingHorizontal: Spacing.lg,
   },
   scrollView: {
     flex: 1,
@@ -236,7 +285,7 @@ const styles = StyleSheet.create({
   maintenanceTitle: {
     fontSize: FontSizes.md,
     fontWeight: FontWeights.semibold,
-    color: "#1E293B",
+    color: "#0F172A",
     marginBottom: Spacing.sm,
   },
   maintenanceFooter: {
