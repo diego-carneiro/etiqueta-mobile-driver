@@ -15,7 +15,7 @@ export default function Splash() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#121CFA',
     alignItems: 'center',
     justifyContent: 'center',
   },
