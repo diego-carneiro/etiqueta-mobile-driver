@@ -23,6 +23,7 @@ import { useRouter } from "expo-router";
 import { useRegisterAuth } from "@/src/api/hooks/useRegisterAuth";
 import { getApiErrorMessage } from "@/src/api/errors";
 import { isValidPlate, normalizePlate, onlyDigits } from "@/src/utils/normalize";
+import { MOCK_MODE, MOCK_REGISTER } from "@/src/mock/config";
 
 const TOTAL_STEPS = 3;
 
@@ -32,15 +33,15 @@ export default function RegisterScreen() {
   const { mutateAsync: register, isPending } = useRegisterAuth();
 
   const [currentStep, setCurrentStep] = useState(1);
-  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(MOCK_MODE);
 
-  const [accountData, setAccountData] = useState({
+  const [accountData, setAccountData] = useState(MOCK_MODE ? { ...MOCK_REGISTER.account } : {
     email: "",
     password: "",
     confirmPassword: "",
   });
 
-  const [personalData, setPersonalData] = useState({
+  const [personalData, setPersonalData] = useState(MOCK_MODE ? { ...MOCK_REGISTER.personal } : {
     name: "",
     phoneNumber: "",
     customerTaxId: "",
@@ -53,7 +54,7 @@ export default function RegisterScreen() {
     state: "",
   });
 
-  const [vehicleData, setVehicleData] = useState({
+  const [vehicleData, setVehicleData] = useState(MOCK_MODE ? { ...MOCK_REGISTER.vehicle } : {
     licensePlate: "",
     brand: "",
     model: "",

@@ -1,0 +1,50 @@
+import { StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MOCK_MODE } from "./config";
+
+/** Selo fixo para deixar claro, no APK, que os dados são simulados. */
+export function MockBadge() {
+  const insets = useSafeAreaInsets();
+  if (!MOCK_MODE) return null;
+  return (
+    <View pointerEvents="none" style={[styles.badge, { top: insets.top + 4 }]}>
+      <Text style={styles.text}>MODO MOCK</Text>
+    </View>
+  );
+}
+
+/** Dica dos cenários, exibida na tela de login. */
+export function MockLoginHint() {
+  if (!MOCK_MODE) return null;
+  return (
+    <Text style={styles.hint}>
+      Modo mock: qualquer e-mail/senha entra. Inclua no e-mail "pendente",
+      "rejeitado", "semveiculo" ou "atrasado" para ver outros cenários.
+    </Text>
+  );
+}
+
+const styles = StyleSheet.create({
+  badge: {
+    position: "absolute",
+    right: 8,
+    zIndex: 9999,
+    elevation: 9999,
+    backgroundColor: "rgba(224, 112, 112, 0.92)",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  text: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  hint: {
+    fontSize: 12,
+    color: "#8E8E8E",
+    textAlign: "center",
+    lineHeight: 17,
+  },
+});

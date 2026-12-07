@@ -21,11 +21,13 @@ import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
 import { isApproved } from "@/src/api/types/enums";
 import { getApiErrorMessage } from "@/src/api/errors";
 import { useRouter } from "expo-router";
+import { MOCK_LOGIN, MOCK_MODE } from "@/src/mock/config";
+import { MockLoginHint } from "@/src/mock/MockBadge";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(MOCK_MODE ? MOCK_LOGIN.email : "");
+  const [password, setPassword] = useState(MOCK_MODE ? MOCK_LOGIN.password : "");
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const { mutateAsync: login, isPending: isLoading } = useLoginAuth();
 
@@ -135,6 +137,8 @@ export default function LoginScreen() {
             onPress={() => router.push("/(auth)/register")}
             disabled={isLoading}
           />
+
+          <MockLoginHint />
         </View>
       </View>
     </KeyboardAvoidingView>

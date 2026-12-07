@@ -9,6 +9,7 @@ import { queryClient } from "../src/api/queryClient";
 import { authStorage } from "../src/api/authStorage";
 import { ApprovalStatus } from "../src/api/types/enums";
 import Splash from "./Splash";
+import { MockBadge } from "../src/mock/MockBadge";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -88,6 +89,7 @@ export default function RootLayout() {
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>
+        <MockBadge />
       </QueryClientProvider>
     </View>
   );
