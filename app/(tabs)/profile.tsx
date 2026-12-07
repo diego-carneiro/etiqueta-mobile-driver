@@ -39,6 +39,10 @@ import {
 import { API_BASE_URL } from "@/src/api/axios";
 import { getApiErrorMessage } from "@/src/api/errors";
 import { getMainVehicle } from "@/src/utils/vehicleMaintenance";
+import { MOCK_MODE } from "@/src/mock/config";
+
+// Modo mock: a foto "do servidor" é um asset local (offline).
+const MOCK_AVATAR = require("@/src/mock/assets/avatar.png");
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -215,6 +219,8 @@ export default function ProfileScreen() {
           >
             {profileImageUri ? (
               <Image source={{ uri: profileImageUri }} style={styles.avatarImage} />
+            ) : MOCK_MODE && customer?.hasProfilePhoto ? (
+              <Image source={MOCK_AVATAR} style={styles.avatarImage} />
             ) : customer?.hasProfilePhoto && resolvedCustomerId && authToken ? (
               <Image
                 source={{

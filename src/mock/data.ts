@@ -118,6 +118,20 @@ const ITEM_SEEDS: Record<string, ItemSeed> = {
   },
 };
 
+type ItemKey = keyof typeof ITEM_SEEDS;
+
+/** Os 8 itens monitorados na tela de detalhes do veículo. */
+const ALL_ITEMS: ItemKey[] = [
+  "oleoMotor",
+  "filtroOleo",
+  "filtroAr",
+  "filtroCombustivel",
+  "filtroCabine",
+  "oleoCambio",
+  "arrefecimento",
+  "oleoFreio",
+];
+
 const buildItem = (
   labelId: string,
   seed: ItemSeed,
@@ -151,8 +165,9 @@ const buildLabel = (
   mileage: number,
   company: string,
   employee: string,
-  items: (keyof typeof ITEM_SEEDS)[],
-  nextInDays?: number,
+  items: ItemKey[],
+  /** Dias até a próxima troca por item; sem valor = intervalo do item. */
+  nextInDays: Partial<Record<ItemKey, number>> = {},
 ): Label => {
   const id = nextId("label");
   return {
@@ -166,7 +181,7 @@ const buildLabel = (
     createdAt: daysFromNow(-daysAgo),
     mileage,
     itemsApplied: items.map((key) =>
-      buildItem(id, ITEM_SEEDS[key], daysAgo, mileage, nextInDays),
+      buildItem(id, ITEM_SEEDS[key], daysAgo, mileage, nextInDays[key]),
     ),
   };
 };
@@ -189,12 +204,22 @@ const buildVehicle = (
   ...partial,
 });
 
+/** Preenche os campos de "última avaliação" a partir da etiqueta mais recente. */
+const withEvaluation = (vehicle: Vehicle): Vehicle => {
+  const latest = vehicle.labels?.[0];
+  if (latest) {
+    vehicle.lastEvaluationDate = latest.createdAt;
+    vehicle.lastEvaluationMileage = latest.mileage;
+  }
+  return vehicle;
+};
+
 export const buildCustomer = (scenario: MockScenario): Customer => {
   idSeq = 0;
 
   const main = buildVehicle(
     {
-      licensePlate: "BRA2E19",
+      licensePlate: "RVB2E03", // placa usada no protótipo
       brand: "Volkswagen",
       model: "Gol",
       year: 2020,
@@ -213,24 +238,21 @@ export const buildCustomer = (scenario: MockScenario): Customer => {
     121300,
   );
 
+  // Etiqueta mais recente: tem os 8 itens, define o contador da Home (óleo
+  // motor = item mais próximo: 4 dias, como no protótipo) e a tela de detalhes.
   const overdue = scenario === "overdue";
+  const soonest = overdue ? -15 : 4;
   main.labels = [
-    // Etiqueta mais recente: define o contador da Home e o detalhe do veículo.
-    buildLabel(
-      main,
-      overdue ? 195 : 160,
-      58000,
-      "Auto Center Mock",
-      "João Silva",
-      ["oleoMotor", "filtroOleo", "filtroAr", "filtroCabine"],
-      overdue ? -15 : 20,
-    ),
-    buildLabel(main, 340, 48000, "Posto Mock BR", "Maria Souza", [
+    buildLabel(main, 176, 58000, "Auto Center Mock", "João Silva", ALL_ITEMS, {
+      oleoMotor: soonest,
+      filtroOleo: soonest,
+    }),
+    buildLabel(main, 356, 48000, "Posto Mock BR", "Maria Souza", [
       "oleoMotor",
       "filtroOleo",
       "filtroCombustivel",
     ]),
-    buildLabel(main, 520, 38200, "Auto Center Mock", "João Silva", [
+    buildLabel(main, 536, 38200, "Auto Center Mock", "João Silva", [
       "oleoMotor",
       "oleoCambio",
       "arrefecimento",
@@ -241,8 +263,11 @@ export const buildCustomer = (scenario: MockScenario): Customer => {
     buildLabel(second, 210, 120100, "Oficina Mock", "Carlos Lima", [
       "oleoMotor",
       "filtroOleo",
-    ], -30),
+      "filtroAr",
+    ], { oleoMotor: -30, filtroOleo: -30 }),
   ];
+  withEvaluation(main);
+  withEvaluation(second);
 
   const status =
     scenario === "pending" ? ApprovalStatus.WaitingApproval : ApprovalStatus.Approved;
@@ -255,7 +280,8 @@ export const buildCustomer = (scenario: MockScenario): Customer => {
     isActive: status === ApprovalStatus.Approved,
     approvalStatus: status,
     approvalStatusDescription: ApprovalStatus[status],
-    hasProfilePhoto: false,
+    // A foto vem de src/mock/assets/avatar.png (ver tela de perfil).
+    hasProfilePhoto: true,
     lastCompany: { id: "mock-company", name: "Auto Center Mock" },
     vehicles: scenario === "noVehicle" ? [] : [main, second],
     address: {
