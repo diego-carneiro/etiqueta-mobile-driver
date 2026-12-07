@@ -1,19 +1,26 @@
 import api from "../axios";
+import type { ApprovalStatus } from "../types/enums";
 
+/** LoginRequestModel */
 export type CustomerLoginParams = {
   email: string;
   password: string;
 };
 
+/**
+ * LoginWithApprovalReturnModel (POST /customers/login)
+ * - WaitingApproval: 200 com isActive = false → tela de pendente.
+ * - Rejected: o backend responde 400 e não faz login.
+ */
 export type CustomerLoginResponse = {
   id: string;
-  username: string;
-  email: string;
-  token: string;
+  username: string | null;
+  email: string | null;
+  token: string | null;
   sessionTimeout: number;
   isActive: boolean;
-  approvalStatus: number;
-  approvalStatusDescription: string;
+  approvalStatus: ApprovalStatus;
+  approvalStatusDescription: string | null;
 };
 
 export const customerLogin = async (
@@ -21,4 +28,18 @@ export const customerLogin = async (
 ): Promise<CustomerLoginResponse> => {
   const response = await api.post("/customers/login", params);
   return response.data;
+};
+
+/** POST /auth/password-recovery — sempre retorna 204 (mesmo p/ e-mail inexistente). */
+export const requestPasswordRecovery = async (email: string): Promise<void> => {
+  await api.post("/auth/password-recovery", { email });
+};
+
+/** POST /auth/password-recovery/confirm — 400 com mensagem em texto puro se o código for inválido. */
+export const confirmPasswordRecovery = async (params: {
+  email: string;
+  code: string;
+  newPassword: string;
+}): Promise<void> => {
+  await api.post("/auth/password-recovery/confirm", params);
 };

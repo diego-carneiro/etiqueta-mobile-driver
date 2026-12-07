@@ -2,26 +2,24 @@ import React, { useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
   Image,
   Alert,
-  ActivityIndicator,
   Keyboard,
 } from "react-native";
 import {
   Colors,
   Spacing,
-  BorderRadius,
   FontSizes,
   FontWeights,
-  Shadows,
 } from "@/src/constants/Styles";
+import { Button, Field } from "@/components/ui";
 import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
-import { isApprovalStatusApproved } from "@/src/api/authStorage";
+import { isApproved } from "@/src/api/types/enums";
+import { getApiErrorMessage } from "@/src/api/errors";
 import { useRouter } from "expo-router";
 
 export default function LoginScreen() {
@@ -57,14 +55,18 @@ export default function LoginScreen() {
         password,
       });
 
-      if (isApprovalStatusApproved(data.approvalStatusDescription)) {
+      if (isApproved(data.approvalStatus, data.approvalStatusDescription)) {
         router.replace("/(tabs)/home");
       } else {
         router.replace("/(auth)/pending-approval");
       }
     } catch (error: any) {
+      const status = error?.response?.status;
       const message =
-        error?.response?.data?.message ?? "Não foi possível realizar login.";
+        status === 401
+          ? "E-mail ou senha inválidos."
+          : getApiErrorMessage(error, "Não foi possível realizar login.");
+      // Clientes rejeitados recebem 400 no login (ver swagger POST /customers/login).
       Alert.alert("Erro no login", message);
     }
   };
@@ -83,64 +85,43 @@ export default function LoginScreen() {
         {!isKeyboardVisible && (
           <View style={styles.logoContainer}>
             <Image
-              source={require("../../assets/images/big-icon.png")}
+              source={require("../../assets/images/logo.png")}
               style={styles.logo}
               resizeMode="contain"
             />
           </View>
         )}
 
-        <View
-          style={[
-            styles.formContainer,
-            isKeyboardVisible && styles.formContainerKeyboardVisible,
-          ]}
-        >
-          <View style={styles.inputContainer}>
-            <TextInput
-              style={styles.input}
-              placeholder="Email"
-              placeholderTextColor={Colors.textLight}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              editable={!isLoading}
-            />
-          </View>
+        <View style={styles.form}>
+          <Field
+            placeholder="Email"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            editable={!isLoading}
+          />
 
-          <View style={styles.inputContainer}>
-            <TextInput
-              style={styles.input}
-              placeholder="Senha"
-              placeholderTextColor={Colors.textLight}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="password"
-              editable={!isLoading}
-            />
-          </View>
+          <Field
+            placeholder="Senha"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="password"
+            editable={!isLoading}
+          />
 
           <TouchableOpacity style={styles.forgotPassword} disabled={isLoading}>
             <Text style={styles.forgotPasswordText}>Esqueceu a senha?</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[
-              styles.loginButton,
-              isLoading && styles.loginButtonDisabled,
-            ]}
+          <Button
+            title="Entrar"
+            variant="dark"
             onPress={handleLogin}
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <ActivityIndicator color={Colors.cardBg} />
-            ) : (
-              <Text style={styles.loginButtonText}>Entrar</Text>
-            )}
-          </TouchableOpacity>
+            loading={isLoading}
+          />
 
           <View style={styles.divider}>
             <View style={styles.dividerLine} />
@@ -148,15 +129,13 @@ export default function LoginScreen() {
             <View style={styles.dividerLine} />
           </View>
 
-          <TouchableOpacity
-            style={styles.registerButton}
+          <Button
+            title="Criar nova conta"
+            variant="outline"
             onPress={() => router.push("/(auth)/register")}
             disabled={isLoading}
-          >
-            <Text style={styles.registerButtonText}>Criar nova conta</Text>
-          </TouchableOpacity>
+          />
         </View>
-
       </View>
     </KeyboardAvoidingView>
   );
@@ -165,7 +144,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: Colors.background,
   },
   content: {
     flex: 1,
@@ -179,92 +158,42 @@ const styles = StyleSheet.create({
 
   logoContainer: {
     alignItems: "center",
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.xl,
   },
   logo: {
-    width: "70%",
-    maxWidth: 260,
+    width: "75%",
+    maxWidth: 300,
     height: undefined,
-    aspectRatio: 1,
+    aspectRatio: 1800 / 964,
   },
 
-  formContainer: {
-    flex: 0,
-    backgroundColor: Colors.cardBg,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    ...Shadows.card,
-  },
-  formContainerKeyboardVisible: {
-    marginTop: Spacing.lg,
-  },
-
-  inputContainer: {
-    marginBottom: Spacing.md,
-  },
-  input: {
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    fontSize: FontSizes.md,
-    color: Colors.textPrimary,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  form: {
+    gap: Spacing.md,
   },
 
   forgotPassword: {
-    alignSelf: "center",
-    marginBottom: Spacing.lg,
+    alignSelf: "flex-end",
+    marginBottom: Spacing.sm,
   },
   forgotPasswordText: {
     fontSize: FontSizes.sm,
-    color: Colors.primary,
+    color: Colors.textSecondary,
     fontWeight: FontWeights.semibold,
-  },
-
-  loginButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    alignItems: "center",
-    ...Shadows.button,
-  },
-  loginButtonDisabled: {
-    opacity: 0.6,
-  },
-  loginButtonText: {
-    color: Colors.cardBg,
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.bold,
   },
 
   divider: {
     flexDirection: "row",
     alignItems: "center",
-    marginVertical: Spacing.lg,
+    marginVertical: Spacing.sm,
   },
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: Colors.border,
+    backgroundColor: Colors.borderLight,
   },
   dividerText: {
     marginHorizontal: Spacing.md,
     fontSize: FontSizes.sm,
     color: Colors.textSecondary,
-  },
-
-  registerButton: {
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  registerButtonText: {
-    color: Colors.primary,
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.semibold,
   },
 });

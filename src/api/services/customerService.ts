@@ -1,68 +1,80 @@
 import api from "../axios";
-import type { PaginatedResponse } from "../types/paginated-response";
+import type { ApprovalStatus } from "../types/enums";
 import type { Vehicle } from "./carsService";
 
 export type CustomerVehicle = Vehicle;
 
+/** AddressDTO */
 export interface CustomerAddress {
   id: string;
-  postalCode: string;
-  street: string;
+  postalCode: string | null;
+  street: string | null;
   number: number;
-  additionalInfo: string;
-  neighborhood: string;
-  city: string;
-  state: string;
+  additionalInfo: string | null;
+  neighborhood: string | null;
+  city: string | null;
+  state: string | null;
 }
 
+/** CustomerLastCompanyDTO */
+export interface CustomerLastCompany {
+  id: string;
+  name: string | null;
+}
+
+/** CustomerDTO (GET /customers/me) */
 export interface Customer {
   id: string;
-  name: string;
-  email: string;
-  phoneNumber: string;
+  name: string | null;
+  email: string | null;
+  phoneNumber: string | null;
   isActive: boolean;
-  approvalStatus: number;
-  approvalStatusDescription: string;
+  approvalStatus: ApprovalStatus;
+  approvalStatusDescription: string | null;
   hasProfilePhoto: boolean;
-  vehicles: CustomerVehicle[];
-  address?: CustomerAddress;
+  lastCompany?: CustomerLastCompany | null;
+  vehicles: CustomerVehicle[] | null;
+  address?: CustomerAddress | null;
 }
 
-export interface CustomersResponse extends PaginatedResponse<Customer> {
-  approvedCount: number;
-  pendingCount: number;
-  rejectedCount: number;
+/** CustomerUpdateDTO (PUT /customers/{customerId}) */
+export interface CustomerUpdateParams {
+  name?: string;
+  email?: string;
+  phoneNumber?: string;
+  address?: Omit<CustomerAddress, "id">;
 }
 
-export interface GetCustomersParams {
-  page: number;
-  pageSize: number;
-}
-
-export const getCustomerData = async ({
-  page,
-  pageSize,
-}: GetCustomersParams): Promise<CustomersResponse> => {
-  const response = await api.get("/customers", {
-    params: { page, pageSize },
-  });
-
-  return response.data;
-};
-
-export const getCustomerById = async (
-  customerId: string,
-): Promise<Customer> => {
-  const response = await api.get(`/customers/${customerId}`);
-
-  return response.data;
-};
-
+/**
+ * GET /customers/me — único endpoint de leitura de cliente liberado para o
+ * perfil Customer. GET /customers e GET /customers/{id} retornam 403 para o
+ * motorista (Policy: Employee, Company, Admin), por isso não são usados aqui.
+ */
 export const getCurrentCustomer = async (): Promise<Customer> => {
   const response = await api.get("/customers/me");
-
   return response.data;
 };
+
+export const updateCustomer = async (
+  customerId: string,
+  params: CustomerUpdateParams,
+): Promise<void> => {
+  await api.put(`/customers/${customerId}`, params);
+};
+
+/** PATCH /customers/{customerId}/password — corpo é uma string JSON pura. */
+export const changeCustomerPassword = async (
+  customerId: string,
+  newPassword: string,
+): Promise<void> => {
+  await api.patch(
+    `/customers/${customerId}/password`,
+    JSON.stringify(newPassword),
+  );
+};
+
+export const getCustomerProfilePhotoUrl = (baseUrl: string, customerId: string) =>
+  `${baseUrl}/customers/${customerId}/profile-photo`;
 
 export interface UploadCustomerProfilePhotoParams {
   customerId: string;
@@ -71,12 +83,13 @@ export interface UploadCustomerProfilePhotoParams {
   mimeType?: string;
 }
 
+/** PATCH /customers/{customerId}/profile-photo (multipart, campo `photo`). Retorna 204. */
 export const uploadCustomerProfilePhoto = async ({
   customerId,
   imageUri,
   fileName,
   mimeType,
-}: UploadCustomerProfilePhotoParams) => {
+}: UploadCustomerProfilePhotoParams): Promise<void> => {
   const formData = new FormData();
   const resolvedFileName = fileName ?? `profile-${Date.now()}.jpg`;
   const resolvedMimeType = mimeType ?? "image/jpeg";
@@ -87,15 +100,9 @@ export const uploadCustomerProfilePhoto = async ({
     type: resolvedMimeType,
   } as any);
 
-  const response = await api.patch(
-    `/customers/${customerId}/profile-photo`,
-    formData,
-    {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
+  await api.patch(`/customers/${customerId}/profile-photo`, formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
     },
-  );
-
-  return response.data;
+  });
 };

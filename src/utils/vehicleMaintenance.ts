@@ -2,6 +2,28 @@ import type { Customer } from "@/src/api/services/customerService";
 import type { Vehicle } from "@/src/api/services/carsService";
 import type { Label, LabelItem } from "@/src/api/services/labelsService";
 
+/**
+ * Campos DateTime não-nulos do backend (.NET) chegam como
+ * "0001-01-01T00:00:00" quando não preenchidos. Tratamos como ausentes.
+ */
+export const parseApiDate = (dateString?: string | null): Date | null => {
+  if (!dateString) {
+    return null;
+  }
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime()) || date.getFullYear() < 1900) {
+    return null;
+  }
+  return date;
+};
+
+const normalizeText = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
 export const getMainVehicle = (
   customer?: Customer | null,
 ): Vehicle | undefined => {
@@ -12,7 +34,9 @@ export const getMainVehicle = (
 export const getSortedLabels = (vehicle?: Vehicle | null): Label[] => {
   const labels = vehicle?.labels ?? [];
   return [...labels].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    (a, b) =>
+      (parseApiDate(b.createdAt)?.getTime() ?? 0) -
+      (parseApiDate(a.createdAt)?.getTime() ?? 0),
   );
 };
 
@@ -24,20 +48,17 @@ export const getSoonestItem = (
 ): LabelItem | undefined => {
   const items = label?.itemsApplied ?? [];
   return [...items]
-    .filter((item) => !!item.nextChangeDate)
+    .filter((item) => !!parseApiDate(item.nextChangeDate))
     .sort(
       (a, b) =>
-        new Date(a.nextChangeDate).getTime() -
-        new Date(b.nextChangeDate).getTime(),
+        parseApiDate(a.nextChangeDate)!.getTime() -
+        parseApiDate(b.nextChangeDate)!.getTime(),
     )[0];
 };
 
 export const getDaysUntil = (dateString?: string | null): number | null => {
-  if (!dateString) {
-    return null;
-  }
-  const target = new Date(dateString);
-  if (Number.isNaN(target.getTime())) {
+  const target = parseApiDate(dateString);
+  if (!target) {
     return null;
   }
   const diffMs = target.setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0);
@@ -49,16 +70,10 @@ export const findLabelItem = (
   matcher: string,
 ): LabelItem | undefined =>
   label?.itemsApplied?.find((item) =>
-    item.maintenanceTypeName?.toLowerCase().includes(matcher.toLowerCase()),
+    normalizeText(item.maintenanceTypeName ?? "").includes(normalizeText(matcher)),
   );
 
 export const formatDate = (dateString?: string | null): string => {
-  if (!dateString) {
-    return "";
-  }
-  const date = new Date(dateString);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  return date.toLocaleDateString("pt-BR");
+  const date = parseApiDate(dateString);
+  return date ? date.toLocaleDateString("pt-BR") : "";
 };

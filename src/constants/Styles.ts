@@ -1,23 +1,39 @@
+/**
+ * Tema visual — Nova Versão (protótipo MIRO "Etiqueta digital").
+ *
+ * Linguagem: fundo branco, caixas com contorno fino escuro, pílulas escuras
+ * para especificações do óleo, verde para ação principal, azul para
+ * navegação/ação secundária e laranja para o aviso de manutenção.
+ */
 export const Colors = {
-  primary: '#1D4ED8',      // Azul principal
-  secondary: '#F97316',    // Laranja (alertas/destaque)
-  
-  success: '#10B981',      // Verde
-  warning: '#F59E0B',      // Amarelo
-  error: '#EF4444',        // Vermelho
-  
-  background: '#F8FAFC',   // Fundo geral do app
-  cardBg: '#FFFFFF',       // Fundo dos cards
-  
-  badgeNeutral: '#F1F5F9', // Badges claros
-  badgeDark: '#0F172A',    // Badges escuros
-  
-  textPrimary: '#334155',  // Texto principal
-  textSecondary: '#64748B', // Texto secundário
-  textLight: '#94A3B8',    // Texto terciário
-  
-  border: '#E2E8F0',       // Bordas sutis
-  
+  // Navegação / destaque (aba ativa, links, indicadores de carregamento)
+  primary: '#3B64B0',
+  accentBlue: '#5E97EE',      // Botão secundário azul ("Histórico completo") e seta
+  secondary: '#F99F4C',      // Laranja do aviso de manutenção
+
+  success: '#2EC55A',        // Verde: ação principal / item concluído
+  warning: '#F99F4C',
+  warningBg: '#FFF5B8',      // Fundo amarelo do cadastro pendente
+  error: '#E07070',          // Vermelho suave (próxima revisão / rejeitado)
+  errorBg: '#FDE3E3',
+
+  ink: '#2B2C31',            // Botões escuros, pílulas, contornos
+  background: '#FFFFFF',
+  cardBg: '#FFFFFF',
+  panel: '#EFEFF1',          // Painel cinza da seção "Configuração"
+  avatarBg: '#D6D6D6',
+
+  badgeNeutral: '#EFEFF1',
+  badgeDark: '#2B2C31',
+
+  textPrimary: '#1F1F1F',
+  textSecondary: '#5C5C5C',
+  textLight: '#8E8E8E',
+
+  border: '#2B2C31',         // Contorno das caixas e campos
+  borderLight: '#DADADA',    // Contorno suave dos cards do perfil
+  track: '#BDBDBD',          // Trilho da barra de progresso do cadastro
+
   overlay: 'rgba(0, 0, 0, 0.5)',
   whiteTransparent: 'rgba(255, 255, 255, 0.2)',
   whiteTransparent80: 'rgba(255, 255, 255, 0.8)',
@@ -39,7 +55,7 @@ export const BorderRadius = {
   lg: 16,
   xl: 20,
   xxl: 24,
-  full: 999, 
+  full: 999,
 };
 
 export const FontSizes = {
@@ -61,42 +77,13 @@ export const FontWeights = {
   bold: '700' as const,
 };
 
+// O protótipo é "flat": sem sombras. Mantido para compatibilidade.
 export const Shadows = {
-  card: {
-    shadowColor: '#CBD5E1',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  button: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  header: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  floatingButton: {
-    shadowColor: '#1D4ED8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  counter: {
-    shadowColor: '#F97316',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 12,
-  },
+  card: {},
+  button: {},
+  header: {},
+  floatingButton: {},
+  counter: {},
 };
 
 export const IconSizes = {
@@ -107,46 +94,34 @@ export const IconSizes = {
 };
 
 export const CommonStyles = {
-  // Card padrão
+  // Caixa com contorno (campos, linhas de lista)
+  outlinedBox: {
+    backgroundColor: Colors.cardBg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: BorderRadius.sm,
+  },
+
   card: {
     backgroundColor: Colors.cardBg,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    ...Shadows.card,
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    padding: Spacing.md,
   },
-  
-  badgeNeutral: {
-    backgroundColor: Colors.badgeNeutral,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: BorderRadius.full,
-  },
-  
+
   badgeDark: {
     backgroundColor: Colors.badgeDark,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.xs + 2,
     borderRadius: BorderRadius.md,
   },
-  
-  badgeText: {
-    fontSize: FontSizes.xs,
-    fontWeight: FontWeights.semibold,
-  },
-  
-  buttonPrimary: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    ...Shadows.button,
-  },
-  
+
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
-  
+
   paddingHorizontal: {
     paddingHorizontal: Spacing.lg,
   },

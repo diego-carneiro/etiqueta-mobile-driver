@@ -1,98 +1,41 @@
-import api from "../axios";
-import type { PaginatedResponse } from "../types/paginated-response";
+import type { LabelItemStatus } from "../types/enums";
 
+/** LabelItemDTO */
 export interface LabelItem {
   id: string;
   labelId: string;
   providedServiceId: number;
-  maintenanceTypeName: string;
+  maintenanceTypeName: string | null;
   lastChangeDate: string;
   lastChangeInKm: number;
   nextChangeDate: string;
   nextChangeInKm: number;
-  brand: string;
-  specification: string;
-  viscosity: string;
-  composition: string;
-  packageType: string;
+  brand: string | null;
+  specification: string | null;
+  viscosity: string | null;
+  composition: string | null;
+  packageType: string | null;
   isExpired: boolean;
-  status: string;
+  /** "Reviewed" | "Expired"; null quando o backend usa o modo legado. */
+  status: LabelItemStatus | string | null;
 }
 
+/** LabelDTO */
 export interface Label {
   id: string;
   vehicleId: string;
   employeeId: string;
   companyId: string;
-  vehicleLicensePlate: string;
-  employeeName: string;
-  companyName: string;
+  vehicleLicensePlate: string | null;
+  employeeName: string | null;
+  companyName: string | null;
   createdAt: string;
   mileage: number;
-  itemsApplied: LabelItem[];
+  itemsApplied: LabelItem[] | null;
 }
 
 export type LabelsRecord = Label;
 
-export interface CreateLabelParams {
-  vehicleId: string;
-  name: string;
-  type: string;
-  brand: string;
-  specification: string;
-  lastChangeDate?: string;
-  nextChangeDate?: string;
-  nextChangeInKm?: number;
-}
-
-export interface LabelsParams {
-  employeeName?: string;
-  vehicleLicensePlate?: string;
-  limit?: number;
-}
-
-export interface LabelsPaginationHeaders {
-  page?: number;
-  pageSize?: number;
-}
-
-export const createLabel = async (
-  params: CreateLabelParams,
-): Promise<Label> => {
-  const response = await api.post("/labels", params);
-  return response.data;
-};
-
-export const getLabelsByVehicleId = async (
-  vehicleId: string,
-): Promise<Label[]> => {
-  const response = await api.get(`/labels/${vehicleId}`);
-  return response.data;
-};
-
-export const getLabelsByEmployeeId = async (
-  employeeId: string,
-): Promise<LabelsRecord[]> => {
-  const response = await api.get(`/labels/${employeeId}`);
-  return response.data;
-};
-
-export const getLabels = async (
-  params: LabelsParams = {},
-  paginationHeaders?: LabelsPaginationHeaders,
-): Promise<PaginatedResponse<LabelsRecord>> => {
-  const response = await api.get("/labels", {
-    params,
-    headers: {
-      ...(paginationHeaders?.page !== undefined
-        ? { page: String(paginationHeaders.page) }
-        : {}),
-      ...(paginationHeaders?.pageSize !== undefined
-        ? { pageSize: String(paginationHeaders.pageSize) }
-        : {}),
-    },
-  });
-  console.log(response.data);
-
-  return response.data;
-};
+// Todos os endpoints de /labels são EmployeeCompanyOrAdmin e retornam 403
+// para o motorista. As etiquetas do motorista chegam aninhadas em
+// GET /customers/me → vehicles[].labels.

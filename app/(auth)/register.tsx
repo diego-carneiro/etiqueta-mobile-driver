@@ -2,46 +2,48 @@ import React, { useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
   Alert,
-  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
-import { ChevronLeft, Check } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Check } from "lucide-react-native";
 import {
   Colors,
   Spacing,
   BorderRadius,
   FontSizes,
   FontWeights,
-  Shadows,
-  IconSizes,
 } from "@/src/constants/Styles";
+import { Button, Field, StepNav, StepProgress } from "@/components/ui";
 import { useRouter } from "expo-router";
 import { useRegisterAuth } from "@/src/api/hooks/useRegisterAuth";
+import { getApiErrorMessage } from "@/src/api/errors";
+import { isValidPlate, normalizePlate, onlyDigits } from "@/src/utils/normalize";
+
+const TOTAL_STEPS = 3;
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { mutateAsync: register, isPending } = useRegisterAuth();
 
   const [currentStep, setCurrentStep] = useState(1);
   const [termsAccepted, setTermsAccepted] = useState(false);
 
-  const [stepOneData, setStepOneData] = useState({
+  const [accountData, setAccountData] = useState({
     email: "",
     password: "",
     confirmPassword: "",
   });
 
-  const [stepTwoData, setStepTwoData] = useState({
+  const [personalData, setPersonalData] = useState({
     name: "",
     phoneNumber: "",
     customerTaxId: "",
-  });
-
-  const [stepThreeData, setStepThreeData] = useState({
     postalCode: "",
     street: "",
     number: "",
@@ -51,20 +53,25 @@ export default function RegisterScreen() {
     state: "",
   });
 
-  const [stepFourData, setStepFourData] = useState({
+  const [vehicleData, setVehicleData] = useState({
     licensePlate: "",
     brand: "",
     model: "",
     year: "",
   });
 
-  const validateStepOne = () => {
-    if (!stepOneData.email.trim() || !stepOneData.password || !stepOneData.confirmPassword) {
+  const setPersonal = (key: keyof typeof personalData) => (text: string) =>
+    setPersonalData((prev) => ({ ...prev, [key]: text }));
+  const setVehicle = (key: keyof typeof vehicleData) => (text: string) =>
+    setVehicleData((prev) => ({ ...prev, [key]: text }));
+
+  const validateAccount = () => {
+    if (!accountData.email.trim() || !accountData.password || !accountData.confirmPassword) {
       Alert.alert("Campos obrigatórios", "Preencha e-mail e senha.");
       return false;
     }
 
-    if (stepOneData.password !== stepOneData.confirmPassword) {
+    if (accountData.password !== accountData.confirmPassword) {
       Alert.alert("Senha inválida", "As senhas informadas não coincidem.");
       return false;
     }
@@ -77,39 +84,72 @@ export default function RegisterScreen() {
     return true;
   };
 
-  const validateStepTwo = () => {
-    if (!stepTwoData.name.trim() || !stepTwoData.phoneNumber.trim() || !stepTwoData.customerTaxId.trim()) {
+  const validatePersonal = () => {
+    const d = personalData;
+    if (!d.name.trim() || !d.phoneNumber.trim() || !d.customerTaxId.trim()) {
       Alert.alert("Campos obrigatórios", "Preencha nome, telefone e CPF/CNPJ.");
       return false;
     }
 
-    return true;
-  };
+    const taxIdDigits = onlyDigits(d.customerTaxId);
+    if (taxIdDigits.length !== 11 && taxIdDigits.length !== 14) {
+      Alert.alert("CPF/CNPJ inválido", "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).");
+      return false;
+    }
 
-  const validateStepThree = () => {
+    const phoneDigits = onlyDigits(d.phoneNumber);
+    if (phoneDigits.length < 10 || phoneDigits.length > 13) {
+      Alert.alert("Telefone inválido", "Informe o telefone com DDD.");
+      return false;
+    }
+
     if (
-      !stepThreeData.postalCode.trim() ||
-      !stepThreeData.street.trim() ||
-      !stepThreeData.number.trim() ||
-      !stepThreeData.neighborhood.trim() ||
-      !stepThreeData.city.trim() ||
-      !stepThreeData.state.trim()
+      !d.postalCode.trim() ||
+      !d.street.trim() ||
+      !d.number.trim() ||
+      !d.neighborhood.trim() ||
+      !d.city.trim() ||
+      !d.state.trim()
     ) {
       Alert.alert("Campos obrigatórios", "Preencha os campos principais de endereço.");
       return false;
     }
 
+    if (onlyDigits(d.postalCode).length !== 8) {
+      Alert.alert("CEP inválido", "Informe um CEP com 8 dígitos.");
+      return false;
+    }
+
+    if (!/^[A-Z]{2}$/.test(d.state.trim().toUpperCase())) {
+      Alert.alert("UF inválida", "Informe a UF com 2 letras (ex.: SP).");
+      return false;
+    }
+
+    const numberValue = Number(d.number.trim());
+    if (!Number.isInteger(numberValue) || numberValue <= 0) {
+      Alert.alert("Número inválido", "Informe um número válido para o endereço.");
+      return false;
+    }
+
     return true;
   };
 
-  const validateStepFour = () => {
-    if (
-      !stepFourData.licensePlate.trim() ||
-      !stepFourData.brand.trim() ||
-      !stepFourData.model.trim() ||
-      !stepFourData.year.trim()
-    ) {
+  const validateVehicle = () => {
+    const d = vehicleData;
+    if (!d.licensePlate.trim() || !d.brand.trim() || !d.model.trim() || !d.year.trim()) {
       Alert.alert("Campos obrigatórios", "Preencha os campos principais do veículo.");
+      return false;
+    }
+
+    if (!isValidPlate(d.licensePlate)) {
+      Alert.alert("Placa inválida", "Informe a placa no formato ABC1234 ou ABC1D23.");
+      return false;
+    }
+
+    const yearValue = Number(d.year.trim());
+    const maxYear = new Date().getFullYear() + 1;
+    if (!Number.isInteger(yearValue) || yearValue < 1950 || yearValue > maxYear) {
+      Alert.alert("Ano inválido", `Informe um ano entre 1950 e ${maxYear}.`);
       return false;
     }
 
@@ -117,69 +157,50 @@ export default function RegisterScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!validateStepFour()) {
-      return;
-    }
-
-    const numberValue = Number(stepThreeData.number);
-    const yearValue = Number(stepFourData.year);
-
-    if (Number.isNaN(numberValue)) {
-      Alert.alert("Número inválido", "Informe um número válido para o endereço.");
-      return;
-    }
-
-    if (Number.isNaN(yearValue)) {
-      Alert.alert("Ano inválido", "Informe um ano válido para o veículo.");
+    if (!validateVehicle()) {
       return;
     }
 
     try {
       await register({
-        name: stepTwoData.name.trim(),
-        email: stepOneData.email.trim(),
-        password: stepOneData.password,
-        phoneNumber: stepTwoData.phoneNumber.trim(),
-        customerTaxId: stepTwoData.customerTaxId.trim(),
+        name: personalData.name.trim(),
+        email: accountData.email.trim(),
+        password: accountData.password,
+        phoneNumber: onlyDigits(personalData.phoneNumber),
+        // CPF/CNPJ sem formatação: o funcionário busca por GET
+        // /customers/pending-approval?taxId=<somente dígitos>.
+        taxId: onlyDigits(personalData.customerTaxId),
         vehicle: {
-          licensePlate: stepFourData.licensePlate.trim().toUpperCase(),
-          brand: stepFourData.brand.trim(),
-          model: stepFourData.model.trim(),
-          year: yearValue,
+          licensePlate: normalizePlate(vehicleData.licensePlate),
+          brand: vehicleData.brand.trim(),
+          model: vehicleData.model.trim(),
+          year: Number(vehicleData.year.trim()),
         },
         address: {
-          postalCode: stepThreeData.postalCode.trim(),
-          street: stepThreeData.street.trim(),
-          number: numberValue,
-          additionalInfo: stepThreeData.additionalInfo.trim(),
-          neighborhood: stepThreeData.neighborhood.trim(),
-          city: stepThreeData.city.trim(),
-          state: stepThreeData.state.trim(),
+          postalCode: onlyDigits(personalData.postalCode),
+          street: personalData.street.trim(),
+          number: Number(personalData.number.trim()),
+          additionalInfo: personalData.additionalInfo.trim(),
+          neighborhood: personalData.neighborhood.trim(),
+          city: personalData.city.trim(),
+          state: personalData.state.trim().toUpperCase(),
         },
       });
 
       router.replace("/(auth)/pending-approval");
     } catch (error: any) {
-      const message =
-        error?.response?.data?.message ?? "Não foi possível concluir o cadastro.";
-      Alert.alert("Erro no cadastro", message);
+      Alert.alert(
+        "Erro no cadastro",
+        getApiErrorMessage(error, "Não foi possível concluir o cadastro."),
+      );
     }
   };
 
   const handleNext = () => {
-    if (currentStep === 1 && !validateStepOne()) {
-      return;
-    }
+    if (currentStep === 1 && !validateAccount()) return;
+    if (currentStep === 2 && !validatePersonal()) return;
 
-    if (currentStep === 2 && !validateStepTwo()) {
-      return;
-    }
-
-    if (currentStep === 3 && !validateStepThree()) {
-      return;
-    }
-
-    if (currentStep < 4) {
+    if (currentStep < TOTAL_STEPS) {
       setCurrentStep((prev) => prev + 1);
       return;
     }
@@ -195,329 +216,221 @@ export default function RegisterScreen() {
     }
   };
 
-  const ProgressBar = () => (
-    <View style={styles.progressContainer}>
-      <View style={styles.progressBar}>
-        <View style={[styles.progressFill, { width: `${(currentStep / 4) * 100}%` }]} />
-      </View>
-    </View>
-  );
+  const renderAccountStep = () => (
+    <View style={styles.form}>
+      <Text style={styles.title}>Cadastro</Text>
 
-  const renderStepOne = () => (
-    <View style={styles.formContainer}>
-      <Text style={styles.formTitle}>Cadastro</Text>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          placeholderTextColor={Colors.textLight}
-          value={stepOneData.email}
-          onChangeText={(text) => setStepOneData({ ...stepOneData, email: text })}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          editable={!isPending}
-        />
-      </View>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Senha"
-          placeholderTextColor={Colors.textLight}
-          value={stepOneData.password}
-          onChangeText={(text) => setStepOneData({ ...stepOneData, password: text })}
-          secureTextEntry
-          editable={!isPending}
-        />
-      </View>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Confirmar senha"
-          placeholderTextColor={Colors.textLight}
-          value={stepOneData.confirmPassword}
-          onChangeText={(text) =>
-            setStepOneData({ ...stepOneData, confirmPassword: text })
-          }
-          secureTextEntry
-          editable={!isPending}
-        />
-      </View>
+      <Field
+        placeholder="Email"
+        value={accountData.email}
+        onChangeText={(text) => setAccountData({ ...accountData, email: text })}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        editable={!isPending}
+      />
+      <Field
+        placeholder="Senha"
+        value={accountData.password}
+        onChangeText={(text) => setAccountData({ ...accountData, password: text })}
+        secureTextEntry
+        editable={!isPending}
+      />
+      <Field
+        placeholder="Confirmar senha"
+        value={accountData.confirmPassword}
+        onChangeText={(text) =>
+          setAccountData({ ...accountData, confirmPassword: text })
+        }
+        secureTextEntry
+        editable={!isPending}
+      />
 
       <TouchableOpacity
-        style={styles.checkboxContainer}
+        style={styles.termsBar}
         onPress={() => setTermsAccepted(!termsAccepted)}
         disabled={isPending}
+        activeOpacity={0.85}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: termsAccepted }}
       >
-        <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
-          {termsAccepted && <Check color={Colors.cardBg} size={16} strokeWidth={3} />}
+        <Text style={styles.termsText}>Aceito os termos de uso</Text>
+        <View style={styles.termsCheckbox}>
+          {termsAccepted && <Check color={Colors.ink} size={20} strokeWidth={3} />}
         </View>
-        <Text style={styles.checkboxLabel}>Aceito os termos de uso</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.primaryButton} onPress={handleNext} disabled={isPending}>
-        <Text style={styles.primaryButtonText}>Avançar</Text>
-      </TouchableOpacity>
+      <Button
+        title="Avançar"
+        variant="dark"
+        onPress={handleNext}
+        disabled={isPending}
+        style={styles.advanceButton}
+      />
     </View>
   );
 
-  const renderStepTwo = () => (
-    <View style={styles.formContainer}>
-      <Text style={styles.formTitle}>Dados pessoais</Text>
+  const renderPersonalStep = () => (
+    <View style={styles.form}>
+      <Text style={styles.title}>Cadastro</Text>
 
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Nome"
-          placeholderTextColor={Colors.textLight}
-          value={stepTwoData.name}
-          onChangeText={(text) => setStepTwoData({ ...stepTwoData, name: text })}
-          editable={!isPending}
-        />
-      </View>
+      <Field
+        placeholder="Nome"
+        value={personalData.name}
+        onChangeText={setPersonal("name")}
+        editable={!isPending}
+      />
+      <Field
+        placeholder="CPF/CNPJ"
+        maxLength={18}
+        value={personalData.customerTaxId}
+        onChangeText={setPersonal("customerTaxId")}
+        keyboardType="numeric"
+        editable={!isPending}
+      />
+      <Field
+        placeholder="Telefone"
+        value={personalData.phoneNumber}
+        onChangeText={setPersonal("phoneNumber")}
+        keyboardType="phone-pad"
+        editable={!isPending}
+      />
 
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Telefone"
-          placeholderTextColor={Colors.textLight}
-          value={stepTwoData.phoneNumber}
-          onChangeText={(text) => setStepTwoData({ ...stepTwoData, phoneNumber: text })}
-          keyboardType="phone-pad"
-          editable={!isPending}
-        />
-      </View>
+      <Text style={[styles.title, styles.subtitle]}>Endereço</Text>
 
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="CPF/CNPJ"
-          placeholderTextColor={Colors.textLight}
-          value={stepTwoData.customerTaxId}
-          onChangeText={(text) => setStepTwoData({ ...stepTwoData, customerTaxId: text })}
-          keyboardType="numeric"
-          editable={!isPending}
-        />
-      </View>
-
-      <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.secondaryButton} onPress={handleBack} disabled={isPending}>
-          <Text style={styles.secondaryButtonText}>Voltar</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.primaryButton, styles.flexButton]}
-          onPress={handleNext}
-          disabled={isPending}
-        >
-          <Text style={styles.primaryButtonText}>Avançar</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-
-  const renderStepThree = () => (
-    <View style={styles.formContainer}>
-      <Text style={styles.formTitle}>Endereço</Text>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="CEP"
-          placeholderTextColor={Colors.textLight}
-          value={stepThreeData.postalCode}
-          onChangeText={(text) => setStepThreeData({ ...stepThreeData, postalCode: text })}
-          keyboardType="numeric"
-          editable={!isPending}
-        />
-      </View>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
+      <Field
+        placeholder="Cep"
+        maxLength={9}
+        value={personalData.postalCode}
+        onChangeText={setPersonal("postalCode")}
+        keyboardType="numeric"
+        editable={!isPending}
+      />
+      <View style={styles.row}>
+        <Field
           placeholder="Rua"
-          placeholderTextColor={Colors.textLight}
-          value={stepThreeData.street}
-          onChangeText={(text) => setStepThreeData({ ...stepThreeData, street: text })}
+          value={personalData.street}
+          onChangeText={setPersonal("street")}
           editable={!isPending}
+          style={styles.flex3}
         />
-      </View>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
+        <Field
           placeholder="Número"
-          placeholderTextColor={Colors.textLight}
-          value={stepThreeData.number}
-          onChangeText={(text) => setStepThreeData({ ...stepThreeData, number: text })}
+          value={personalData.number}
+          onChangeText={setPersonal("number")}
           keyboardType="numeric"
           editable={!isPending}
+          style={styles.flex1}
         />
       </View>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Complemento"
-          placeholderTextColor={Colors.textLight}
-          value={stepThreeData.additionalInfo}
-          onChangeText={(text) => setStepThreeData({ ...stepThreeData, additionalInfo: text })}
-          editable={!isPending}
-        />
-      </View>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Bairro"
-          placeholderTextColor={Colors.textLight}
-          value={stepThreeData.neighborhood}
-          onChangeText={(text) => setStepThreeData({ ...stepThreeData, neighborhood: text })}
-          editable={!isPending}
-        />
-      </View>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
+      <Field
+        placeholder="Complemento"
+        value={personalData.additionalInfo}
+        onChangeText={setPersonal("additionalInfo")}
+        editable={!isPending}
+      />
+      <Field
+        placeholder="Bairro"
+        value={personalData.neighborhood}
+        onChangeText={setPersonal("neighborhood")}
+        editable={!isPending}
+      />
+      <View style={styles.row}>
+        <Field
           placeholder="Cidade"
-          placeholderTextColor={Colors.textLight}
-          value={stepThreeData.city}
-          onChangeText={(text) => setStepThreeData({ ...stepThreeData, city: text })}
+          value={personalData.city}
+          onChangeText={setPersonal("city")}
           editable={!isPending}
+          style={styles.flex3}
         />
-      </View>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="UF (ex.: SP)"
-          placeholderTextColor={Colors.textLight}
-          value={stepThreeData.state}
-          onChangeText={(text) =>
-            setStepThreeData({ ...stepThreeData, state: text.toUpperCase() })
-          }
+        <Field
+          placeholder="Estado"
+          value={personalData.state}
+          onChangeText={(text) => setPersonal("state")(text.toUpperCase())}
           autoCapitalize="characters"
           maxLength={2}
           editable={!isPending}
+          style={styles.flex1}
         />
-      </View>
-
-      <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.secondaryButton} onPress={handleBack} disabled={isPending}>
-          <Text style={styles.secondaryButtonText}>Voltar</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.primaryButton, styles.flexButton]}
-          onPress={handleNext}
-          disabled={isPending}
-        >
-          <Text style={styles.primaryButtonText}>Avançar</Text>
-        </TouchableOpacity>
       </View>
     </View>
   );
 
-  const renderStepFour = () => (
-    <View style={styles.formContainer}>
-      <Text style={styles.formTitle}>Veículo</Text>
+  const renderVehicleStep = () => (
+    <View style={styles.form}>
+      <Text style={styles.title}>CADASTRO VEÍCULO</Text>
 
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Placa"
-          placeholderTextColor={Colors.textLight}
-          value={stepFourData.licensePlate}
-          onChangeText={(text) =>
-            setStepFourData({ ...stepFourData, licensePlate: text.toUpperCase() })
-          }
-          autoCapitalize="characters"
-          editable={!isPending}
-        />
-      </View>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Marca"
-          placeholderTextColor={Colors.textLight}
-          value={stepFourData.brand}
-          onChangeText={(text) => setStepFourData({ ...stepFourData, brand: text })}
-          editable={!isPending}
-        />
-      </View>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Modelo"
-          placeholderTextColor={Colors.textLight}
-          value={stepFourData.model}
-          onChangeText={(text) => setStepFourData({ ...stepFourData, model: text })}
-          editable={!isPending}
-        />
-      </View>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Ano"
-          placeholderTextColor={Colors.textLight}
-          value={stepFourData.year}
-          onChangeText={(text) => setStepFourData({ ...stepFourData, year: text })}
-          keyboardType="numeric"
-          editable={!isPending}
-        />
-      </View>
-
-      <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.secondaryButton} onPress={handleBack} disabled={isPending}>
-          <Text style={styles.secondaryButtonText}>Voltar</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.primaryButton, styles.flexButton]}
-          onPress={handleNext}
-          disabled={isPending}
-        >
-          {isPending ? (
-            <ActivityIndicator color={Colors.cardBg} />
-          ) : (
-            <Text style={styles.primaryButtonText}>Concluir</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+      <Field
+        placeholder="PLACA"
+        maxLength={8}
+        value={vehicleData.licensePlate}
+        onChangeText={(text) => setVehicle("licensePlate")(text.toUpperCase())}
+        autoCapitalize="characters"
+        editable={!isPending}
+      />
+      <Field
+        placeholder="FABRICANTE"
+        value={vehicleData.brand}
+        onChangeText={setVehicle("brand")}
+        editable={!isPending}
+      />
+      <Field
+        placeholder="MODELO"
+        value={vehicleData.model}
+        onChangeText={setVehicle("model")}
+        editable={!isPending}
+      />
+      <Field
+        placeholder="ANO"
+        maxLength={4}
+        value={vehicleData.year}
+        onChangeText={setVehicle("year")}
+        keyboardType="numeric"
+        editable={!isPending}
+        style={styles.yearField}
+      />
     </View>
   );
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.backButton}>
-          <ChevronLeft color={Colors.textPrimary} size={IconSizes.lg} />
-        </TouchableOpacity>
-        <View style={styles.skipContainer}>
-          {currentStep < 4 && (
-            <TouchableOpacity onPress={() => router.replace("/(auth)/login")}>
-              <Text style={styles.skipText}>Pular</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
+    <KeyboardAvoidingView
+      style={[styles.container, { paddingTop: insets.top + Spacing.md }]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <StepProgress step={currentStep} total={TOTAL_STEPS} />
 
-      <ProgressBar />
+      <View style={styles.skipRow}>
+        {currentStep === 1 && (
+          <TouchableOpacity
+            onPress={() => router.replace("/(auth)/login")}
+            hitSlop={12}
+          >
+            <Text style={styles.skipText}>Pular</Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        {currentStep === 1 && renderStepOne()}
-        {currentStep === 2 && renderStepTwo()}
-        {currentStep === 3 && renderStepThree()}
-        {currentStep === 4 && renderStepFour()}
+        {currentStep === 1 && renderAccountStep()}
+        {currentStep === 2 && renderPersonalStep()}
+        {currentStep === 3 && renderVehicleStep()}
       </ScrollView>
-    </View>
+
+      {currentStep > 1 && (
+        <View style={{ paddingBottom: insets.bottom + Spacing.lg }}>
+          <StepNav
+            onBack={handleBack}
+            onNext={handleNext}
+            nextLabel={currentStep === TOTAL_STEPS ? "Concluir" : "Avançar"}
+            loading={isPending}
+          />
+        </View>
+      )}
+    </KeyboardAvoidingView>
   );
 }
 
@@ -526,136 +439,78 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-
-  header: {
-    paddingTop: 56,
-    paddingBottom: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  skipContainer: {
-    minWidth: 60,
+  skipRow: {
+    minHeight: 40,
     alignItems: "flex-end",
+    justifyContent: "center",
+    paddingHorizontal: Spacing.lg,
+    marginTop: Spacing.md,
   },
   skipText: {
     fontSize: FontSizes.md,
-    color: Colors.textSecondary,
-    fontWeight: FontWeights.semibold,
+    fontWeight: FontWeights.bold,
+    color: Colors.textLight,
   },
-
-  progressContainer: {
-    paddingHorizontal: Spacing.lg,
-    marginBottom: Spacing.lg,
-  },
-  progressBar: {
-    height: 6,
-    backgroundColor: Colors.border,
-    borderRadius: BorderRadius.full,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.full,
-  },
-
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.xl,
   },
-
-  formContainer: {
-    backgroundColor: Colors.cardBg,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    ...Shadows.card,
+  form: {
+    gap: Spacing.md,
   },
-  formTitle: {
-    fontSize: FontSizes.xl,
+  title: {
+    fontSize: FontSizes.xxl,
     fontWeight: FontWeights.bold,
     color: Colors.textPrimary,
-    marginBottom: Spacing.lg,
     textAlign: "center",
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.xl,
   },
-
-  inputContainer: {
-    marginBottom: Spacing.md,
+  subtitle: {
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.sm,
   },
-  input: {
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    fontSize: FontSizes.md,
-    color: Colors.textPrimary,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  row: {
+    flexDirection: "row",
+    gap: Spacing.sm,
   },
-
-  checkboxContainer: {
+  flex1: {
+    flex: 1,
+  },
+  flex3: {
+    flex: 3,
+  },
+  yearField: {
+    marginTop: Spacing.sm,
+  },
+  termsBar: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: Spacing.lg,
+    justifyContent: "center",
+    backgroundColor: Colors.ink,
+    borderRadius: BorderRadius.sm,
+    paddingVertical: Spacing.md - 2,
+    paddingHorizontal: Spacing.md,
   },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: Colors.border,
-    marginRight: Spacing.sm,
+  termsText: {
+    flex: 1,
+    textAlign: "center",
+    color: "#FFFFFF",
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.medium,
+  },
+  termsCheckbox: {
+    width: 32,
+    height: 32,
+    borderRadius: BorderRadius.xs,
+    backgroundColor: "#E6E6E6",
     alignItems: "center",
     justifyContent: "center",
   },
-  checkboxChecked: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  checkboxLabel: {
-    fontSize: FontSizes.sm,
-    color: Colors.textPrimary,
-  },
-
-  buttonRow: {
-    flexDirection: "row",
-    gap: Spacing.md,
-  },
-  primaryButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    alignItems: "center",
-    ...Shadows.button,
-  },
-  primaryButtonText: {
-    color: Colors.cardBg,
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.bold,
-  },
-  secondaryButton: {
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: Colors.border,
-    minWidth: 100,
-  },
-  secondaryButtonText: {
-    color: Colors.textPrimary,
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.semibold,
-  },
-  flexButton: {
-    flex: 1,
+  advanceButton: {
+    marginTop: Spacing.lg,
   },
 });

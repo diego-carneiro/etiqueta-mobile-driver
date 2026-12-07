@@ -5,7 +5,6 @@ import {
   View,
   ScrollView,
   TouchableOpacity,
-  Platform,
   StatusBar,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -291,15 +290,15 @@ export default function TermsOfUseAndPrivacy({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#ffffff",
+    backgroundColor: "#FFFFFF",
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: "#ffffff",
+    paddingVertical: 8,
+    backgroundColor: "#FFFFFF",
   },
   backButton: {
     padding: 8,
@@ -307,15 +306,15 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   backIcon: {
-    fontSize: 32,
-    lineHeight: 34,
-    color: "#1D4ED8",
-    fontWeight: "300",
+    fontSize: 36,
+    lineHeight: 38,
+    color: "#2B2C31",
+    fontWeight: "700",
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#0F172A",
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#1F1F1F",
     flex: 1,
     textAlign: "center",
   },
@@ -324,49 +323,40 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#FFFFFF",
   },
   contentContainer: {
     padding: 16,
     paddingBottom: 40,
   },
   card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#2B2C31",
     padding: 20,
     marginBottom: 20,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
   },
   cardTitle: {
     fontSize: 22,
     fontWeight: "bold",
-    color: "#1D4ED8",
+    color: "#1F1F1F",
     marginBottom: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: "#DADADA",
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#334155",
+    color: "#1F1F1F",
     marginTop: 20,
     marginBottom: 8,
   },
   paragraph: {
     fontSize: 14,
     lineHeight: 22,
-    color: "#64748B",
+    color: "#5C5C5C",
     marginBottom: 12,
   },
   bulletList: {
@@ -376,15 +366,15 @@ const styles = StyleSheet.create({
   listItem: {
     fontSize: 14,
     lineHeight: 22,
-    color: "#64748B",
+    color: "#5C5C5C",
     marginBottom: 8,
   },
   bold: {
     fontWeight: "700",
-    color: "#0F172A",
+    color: "#1F1F1F",
   },
   highlight: {
-    color: "#1D4ED8",
+    color: "#3B64B0",
     marginTop: 8,
   },
 });

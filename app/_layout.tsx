@@ -6,7 +6,8 @@ import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 
 import { queryClient } from "../src/api/queryClient";
-import { authStorage, isApprovalStatusApproved } from "../src/api/authStorage";
+import { authStorage } from "../src/api/authStorage";
+import { ApprovalStatus } from "../src/api/types/enums";
 import Splash from "./Splash";
 
 SplashScreen.preventAutoHideAsync();
@@ -47,10 +48,9 @@ export default function RootLayout() {
         }
 
         if (isAuthenticated) {
-          const approvalStatusDescription =
-            await authStorage.getApprovalStatusDescription();
+          const approvalStatus = await authStorage.getApprovalStatus();
 
-          if (!isApprovalStatusApproved(approvalStatusDescription)) {
+          if (approvalStatus !== ApprovalStatus.Approved) {
             if (!onPendingApprovalScreen) {
               router.replace("/(auth)/pending-approval");
             }

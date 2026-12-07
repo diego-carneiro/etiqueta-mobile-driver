@@ -9,8 +9,17 @@ import {
   Animated,
   Alert,
   Image,
+  ActivityIndicator,
 } from "react-native";
-import { Flag, LogOut, AlertCircle } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  AlignLeft,
+  Camera,
+  Droplet,
+  LogOut,
+  Star,
+  User,
+} from "lucide-react-native";
 import * as ImagePicker from "expo-image-picker";
 import {
   Colors,
@@ -18,9 +27,8 @@ import {
   BorderRadius,
   FontSizes,
   FontWeights,
-  Shadows,
-  IconSizes,
 } from "@/src/constants/Styles";
+import { ScreenHeader } from "@/components/ui";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { authStorage } from "@/src/api/authStorage";
@@ -29,11 +37,15 @@ import {
   useUploadCustomerProfilePhoto,
 } from "@/src/api/hooks/useCustomer";
 import { API_BASE_URL } from "@/src/api/axios";
+import { getApiErrorMessage } from "@/src/api/errors";
+import { getMainVehicle } from "@/src/utils/vehicleMaintenance";
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(0));
   const [username, setUsername] = useState("Usuário");
   const [customerId, setCustomerId] = useState("");
@@ -42,8 +54,13 @@ export default function ProfileScreen() {
   const { mutateAsync: uploadProfilePhoto, isPending: isUploadingPhoto } =
     useUploadCustomerProfilePhoto();
   const { data: customer } = useCurrentCustomer();
+  const resolvedCustomerId = customer?.id ?? customerId;
 
   const vehicleCount = customer?.vehicles?.length ?? 0;
+  const mainVehicle = getMainVehicle(customer);
+  const mainVehicleLabel = mainVehicle
+    ? [mainVehicle.model, mainVehicle.year || null].filter(Boolean).join(" ")
+    : "";
   const labelCount =
     customer?.vehicles?.reduce(
       (total, vehicle) => total + (vehicle.labels?.length ?? 0),
@@ -77,6 +94,7 @@ export default function ProfileScreen() {
   }, [customer?.name]);
 
   const handleLogoutPress = () => {
+    setShowMenu(false);
     setShowLogoutModal(true);
     Animated.timing(fadeAnim, {
       toValue: 1,
@@ -109,8 +127,23 @@ export default function ProfileScreen() {
   };
 
   const handleOpenTerms = () => {
-    console.log("[Profile] abrir termos de uso");
+    setShowMenu(false);
     router.push("/termsOfUse");
+  };
+
+  const handleOpenNotifications = () => {
+    Alert.alert(
+      "Notificações",
+      "As configurações de notificação estarão disponíveis em breve.",
+    );
+  };
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.navigate("/(tabs)/home");
+    }
   };
 
   const handlePickProfileImage = async () => {
@@ -118,13 +151,12 @@ export default function ProfileScreen() {
       return;
     }
 
-    if (!customerId) {
+    if (!resolvedCustomerId) {
       Alert.alert("Erro", "Não foi possível identificar o usuário para enviar a foto.");
       return;
     }
 
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    console.log("[ProfilePhoto] permissionResult:", permissionResult);
     if (!permissionResult.granted) {
       Alert.alert("Permissão necessária", "Permita o acesso à galeria para escolher uma foto.");
       return;
@@ -138,139 +170,166 @@ export default function ProfileScreen() {
     });
 
     if (result.canceled || !result.assets?.length) {
-      console.log("[ProfilePhoto] seleção cancelada pelo usuário");
       return;
     }
 
     const asset = result.assets[0];
-    console.log("[ProfilePhoto] asset selecionado:", {
-      uri: asset.uri,
-      fileName: asset.fileName,
-      mimeType: asset.mimeType,
-      fileSize: asset.fileSize,
-      width: asset.width,
-      height: asset.height,
-    });
 
     try {
       setProfileImageUri(asset.uri);
-
-      const payload = {
-        customerId,
+      await uploadProfilePhoto({
+        customerId: resolvedCustomerId,
         imageUri: asset.uri,
         fileName: asset.fileName ?? `profile-${Date.now()}.jpg`,
         mimeType: asset.mimeType ?? "image/jpeg",
-      };
-      console.log("[ProfilePhoto] enviando upload com payload:", payload);
-
-      const uploadResponse = await uploadProfilePhoto(payload);
-      console.log("[ProfilePhoto] upload sucesso:", uploadResponse);
+      });
     } catch (error: any) {
-      console.log("[ProfilePhoto] upload erro (raw):", error);
-      console.log("[ProfilePhoto] upload erro response:", error?.response?.data);
-      console.log("[ProfilePhoto] upload erro status:", error?.response?.status);
-      const message =
-        error?.response?.data?.message ?? "Não foi possível enviar a foto de perfil.";
-      Alert.alert("Erro no envio", message);
+      console.log("[ProfilePhoto] upload erro:", error?.response?.status, error?.response?.data);
+      Alert.alert(
+        "Erro no envio",
+        getApiErrorMessage(error, "Não foi possível enviar a foto de perfil."),
+      );
     }
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <ScreenHeader
+        title="Perfil"
+        onBack={handleBack}
+        onMenu={() => setShowMenu(true)}
+      />
+
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.profileCard}>
-          <View style={styles.avatarContainer}>
-            <TouchableOpacity
-              style={styles.avatar}
-              activeOpacity={0.85}
-              onPress={handlePickProfileImage}
-              disabled={isUploadingPhoto}
-            >
-              {profileImageUri ? (
-                <Image source={{ uri: profileImageUri }} style={styles.avatarImage} />
-              ) : customer?.hasProfilePhoto && customerId && authToken ? (
-                <Image
-                  source={{
-                    uri: `${API_BASE_URL}/customers/${customerId}/profile-photo`,
-                    headers: { Authorization: `Bearer ${authToken}` },
-                  }}
-                  style={styles.avatarImage}
-                />
+        <View style={styles.avatarSection}>
+          <TouchableOpacity
+            style={styles.avatar}
+            activeOpacity={0.85}
+            onPress={handlePickProfileImage}
+            disabled={isUploadingPhoto}
+            accessibilityLabel="Alterar foto de perfil"
+          >
+            {profileImageUri ? (
+              <Image source={{ uri: profileImageUri }} style={styles.avatarImage} />
+            ) : customer?.hasProfilePhoto && resolvedCustomerId && authToken ? (
+              <Image
+                source={{
+                  uri: `${API_BASE_URL}/customers/${resolvedCustomerId}/profile-photo`,
+                  headers: { Authorization: `Bearer ${authToken}` },
+                }}
+                style={styles.avatarImage}
+              />
+            ) : (
+              <User color={Colors.ink} size={64} strokeWidth={2} />
+            )}
+
+            <View style={styles.cameraBadge}>
+              {isUploadingPhoto ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <View style={styles.avatarIcon}>
-                  <View style={styles.avatarIconHead} />
-                  <View style={styles.avatarIconBody} />
-                </View>
+                <Camera color="#FFFFFF" size={16} strokeWidth={2.5} />
               )}
-            </TouchableOpacity>
-            <Text style={styles.avatarHint}>
-              {isUploadingPhoto ? "Enviando foto..." : "Toque para alterar foto"}
-            </Text>
-          </View>
+            </View>
+          </TouchableOpacity>
 
           <Text style={styles.userName}>{username}</Text>
+        </View>
 
-          <View style={styles.statsContainer}>
-            <View style={styles.statItem}>
-              <Text style={styles.statLabel}>Veículos cadastrados</Text>
-              <Text style={styles.statValue}>{vehicleCount}</Text>
+        <View style={styles.statsRow}>
+          <View style={[styles.statCard, styles.statCardTall]}>
+            <View style={styles.statHeader}>
+              <Text style={styles.statLabel}>Veículos{"\n"}cadastrados</Text>
+              <Droplet color={Colors.ink} fill={Colors.ink} size={22} />
             </View>
+            <Text style={styles.statLabel}>{vehicleCount}</Text>
+            {!!mainVehicleLabel && (
+              <Text style={[styles.statLabel, styles.statFooter]} numberOfLines={2}>
+                {mainVehicleLabel}
+              </Text>
+            )}
+          </View>
 
-            <View style={styles.statDivider} />
-
-            <View style={styles.statItem}>
-              <Text style={styles.statLabel}>Números de etiquetas</Text>
-              <Text style={styles.statValue}>{labelCount}</Text>
-            </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Números de{"\n"}etiquetas</Text>
+            <Text style={styles.statValue}>{labelCount}</Text>
           </View>
         </View>
 
-        <View style={styles.bottomActions}>
-          <View style={styles.section}>
-            <View style={styles.menuCard}>
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={handleOpenTerms}
-              >
-                <View style={styles.menuIconContainer}>
-                  <Flag color={Colors.primary} size={IconSizes.md} />
-                </View>
-                <Text style={styles.menuText}>Termos de uso e privacidade</Text>
-              </TouchableOpacity>
+        <Text style={styles.sectionTitle}>Configuração</Text>
+
+        <View style={styles.settingsPanel}>
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={handleOpenNotifications}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.settingIcon, styles.settingIconDark]}>
+              <Star color="#FFFFFF" size={18} strokeWidth={2} />
             </View>
-          </View>
+            <Text style={styles.settingLabel}>Notificação</Text>
+          </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.logoutButton}
-            onPress={handleLogoutPress}
+            style={styles.settingItem}
+            onPress={handleOpenTerms}
+            activeOpacity={0.7}
           >
-            <LogOut
-              color={Colors.cardBg}
-              size={IconSizes.md}
-              strokeWidth={2.5}
-            />
-            <Text style={styles.logoutText}>Sair do perfil</Text>
+            <View style={[styles.settingIcon, styles.settingIconLight]}>
+              <AlignLeft color={Colors.ink} size={18} strokeWidth={2} />
+            </View>
+            <Text style={styles.settingLabel}>Termos de uso</Text>
           </TouchableOpacity>
         </View>
+
+        <View style={styles.spacer} />
+
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={handleLogoutPress}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.logoutText}>Sair do perfil</Text>
+        </TouchableOpacity>
       </ScrollView>
 
+      {/* Menu (≡) */}
+      <Modal
+        visible={showMenu}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowMenu(false)}
+      >
+        <TouchableOpacity
+          style={styles.menuBackdrop}
+          activeOpacity={1}
+          onPress={() => setShowMenu(false)}
+        >
+          <View style={[styles.menu, { top: insets.top + 56 }]}>
+            <TouchableOpacity style={styles.menuItem} onPress={handleOpenTerms}>
+              <AlignLeft color={Colors.ink} size={18} />
+              <Text style={styles.menuItemText}>Termos de uso</Text>
+            </TouchableOpacity>
+            <View style={styles.menuDivider} />
+            <TouchableOpacity style={styles.menuItem} onPress={handleLogoutPress}>
+              <LogOut color={Colors.ink} size={18} />
+              <Text style={styles.menuItemText}>Sair do perfil</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Confirmação de saída */}
       <Modal
         visible={showLogoutModal}
-        transparent={true}
+        transparent
         animationType="none"
         onRequestClose={handleCloseModal}
       >
-        <Animated.View
-          style={[
-            styles.modalOverlay,
-            {
-              opacity: fadeAnim,
-            },
-          ]}
-        >
+        <Animated.View style={[styles.modalOverlay, { opacity: fadeAnim }]}>
           <TouchableOpacity
             style={styles.modalBackdrop}
             activeOpacity={1}
@@ -293,20 +352,11 @@ export default function ProfileScreen() {
               },
             ]}
           >
-            {/* Ícone de alerta */}
-            <View style={styles.modalIconContainer}>
-              <View style={styles.modalIconCircle}>
-                <AlertCircle color="#DC2626" size={40} strokeWidth={2} />
-              </View>
-            </View>
-
-            {/* Título e descrição */}
-            <Text style={styles.modalTitle}>Sair do Perfil</Text>
+            <Text style={styles.modalTitle}>Sair do perfil</Text>
             <Text style={styles.modalDescription}>
               Tem certeza que deseja sair? Você precisará fazer login novamente.
             </Text>
 
-            {/* Botões */}
             <View style={styles.modalButtons}>
               <TouchableOpacity
                 style={styles.modalButtonCancel}
@@ -321,7 +371,6 @@ export default function ProfileScreen() {
                 onPress={handleConfirmLogout}
                 activeOpacity={0.8}
               >
-                <LogOut color="#FFFFFF" size={18} strokeWidth={2.5} />
                 <Text style={styles.modalButtonConfirmText}>Sair</Text>
               </TouchableOpacity>
             </View>
@@ -332,164 +381,187 @@ export default function ProfileScreen() {
   );
 }
 
+const AVATAR = 150;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
-
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    padding: Spacing.lg,
-    paddingTop: 90,
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.lg,
   },
 
-  profileCard: {
-    backgroundColor: Colors.cardBg,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
+  avatarSection: {
     alignItems: "center",
-    ...Shadows.card,
-  },
-
-  avatarContainer: {
-    marginBottom: Spacing.md,
+    marginTop: Spacing.md,
   },
   avatar: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: Colors.badgeNeutral,
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: AVATAR / 2,
+    backgroundColor: Colors.avatarBg,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 4,
-    borderColor: Colors.cardBg,
-    ...Shadows.button,
   },
   avatarImage: {
     width: "100%",
     height: "100%",
-    borderRadius: 60,
+    borderRadius: AVATAR / 2,
   },
-  avatarIcon: {
-    alignItems: "center",
-  },
-  avatarIconHead: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.textSecondary,
-    marginBottom: 4,
-  },
-  avatarIconBody: {
-    width: 48,
+  cameraBadge: {
+    position: "absolute",
+    right: 6,
+    bottom: 6,
+    width: 32,
     height: 32,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    backgroundColor: Colors.textSecondary,
-  },
-  avatarHint: {
-    marginTop: Spacing.sm,
-    fontSize: FontSizes.xs,
-    color: Colors.textSecondary,
-    textAlign: "center",
-  },
-
-  userName: {
-    fontSize: FontSizes.xl,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
-    marginBottom: Spacing.lg,
-  },
-
-  statsContainer: {
-    flexDirection: "row",
-    width: "100%",
-    gap: Spacing.md,
-  },
-  statItem: {
-    flex: 1,
+    borderRadius: 16,
+    backgroundColor: Colors.ink,
     alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: Colors.background,
   },
-  statLabel: {
-    fontSize: FontSizes.xs,
-    color: Colors.textSecondary,
-    textAlign: "center",
-    marginBottom: 4,
-  },
-  statValue: {
+  userName: {
+    marginTop: Spacing.md,
     fontSize: FontSizes.xxl,
     fontWeight: FontWeights.bold,
     color: Colors.textPrimary,
-    marginBottom: 2,
-  },
-  statDivider: {
-    width: 1,
-    backgroundColor: Colors.border,
-    marginVertical: Spacing.sm,
+    textAlign: "center",
   },
 
-  bottomActions: {
-    marginTop: "auto",
-    paddingBottom: Spacing.sm,
+  statsRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.lg,
+    marginTop: Spacing.md,
   },
-  section: {
-    marginBottom: Spacing.sm,
-  },
-
-  menuCard: {
+  statCard: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: BorderRadius.xl,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
     backgroundColor: Colors.cardBg,
-    borderRadius: BorderRadius.lg,
-    ...Shadows.card,
+  },
+  statCardTall: {
+    minHeight: 150,
+  },
+  statHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+  },
+  statLabel: {
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.bold,
+    color: Colors.textPrimary,
+  },
+  statFooter: {
+    marginTop: Spacing.md,
+  },
+  statValue: {
+    fontSize: 40,
+    fontWeight: FontWeights.bold,
+    color: Colors.textPrimary,
+    marginLeft: Spacing.md,
+  },
+
+  sectionTitle: {
+    marginTop: Spacing.xxl,
+    marginBottom: Spacing.lg,
+    marginLeft: Spacing.md,
+    fontSize: FontSizes.xxl,
+    fontWeight: FontWeights.bold,
+    color: Colors.textPrimary,
+  },
+  settingsPanel: {
+    flexDirection: "row",
+    gap: Spacing.xl,
+    backgroundColor: Colors.panel,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.lg,
+    paddingHorizontal: Spacing.xl,
+    marginHorizontal: Spacing.md,
+  },
+  settingItem: {
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  settingIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  settingIconDark: {
+    backgroundColor: Colors.ink,
+  },
+  settingIconLight: {
+    backgroundColor: Colors.cardBg,
+  },
+  settingLabel: {
+    fontSize: FontSizes.xs + 1,
+    color: Colors.textPrimary,
+  },
+
+  spacer: {
+    flexGrow: 1,
+    minHeight: Spacing.xxl,
+  },
+  logoutButton: {
+    alignSelf: "flex-start",
+    marginLeft: Spacing.md,
+    backgroundColor: Colors.ink,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+  },
+  logoutText: {
+    color: "#FFFFFF",
+    fontSize: FontSizes.lg,
+    fontWeight: FontWeights.medium,
+  },
+
+  // Menu ≡
+  menuBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.15)",
+  },
+  menu: {
+    position: "absolute",
+    right: Spacing.lg,
+    minWidth: 200,
+    backgroundColor: Colors.cardBg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: BorderRadius.sm,
+    paddingVertical: Spacing.xs,
   },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
-    padding: Spacing.md,
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md - 2,
   },
-  menuIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.badgeNeutral,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: Spacing.md,
-  },
-  menuText: {
+  menuItemText: {
     fontSize: FontSizes.md,
-    fontWeight: FontWeights.medium,
     color: Colors.textPrimary,
-    flex: 1,
   },
   menuDivider: {
     height: 1,
-    backgroundColor: Colors.border,
-    marginHorizontal: Spacing.md,
+    backgroundColor: Colors.borderLight,
   },
 
-  logoutButton: {
-    backgroundColor: Colors.badgeDark,
-    borderRadius: BorderRadius.lg,
-    marginTop: Spacing.md,
-    padding: Spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    ...Shadows.button,
-  },
-  logoutText: {
-    color: Colors.cardBg,
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.bold,
-  },
-
-  // Estilos do Modal Moderno
+  // Modal de confirmação
   modalOverlay: {
     flex: 1,
     justifyContent: "center",
@@ -501,46 +573,30 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: Colors.overlay,
   },
   modalContent: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
-    padding: Spacing.xl,
-    marginHorizontal: Spacing.lg,
+    backgroundColor: Colors.cardBg,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: Spacing.lg,
     width: "85%",
     maxWidth: 400,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  modalIconContainer: {
-    alignItems: "center",
-    marginBottom: Spacing.lg,
-  },
-  modalIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#FEE2E2",
-    alignItems: "center",
-    justifyContent: "center",
   },
   modalTitle: {
-    fontSize: 24,
+    fontSize: FontSizes.xl,
     fontWeight: FontWeights.bold,
-    color: "#0F172A",
+    color: Colors.textPrimary,
     textAlign: "center",
     marginBottom: Spacing.sm,
   },
   modalDescription: {
     fontSize: FontSizes.md,
-    color: "#64748B",
+    color: Colors.textSecondary,
     textAlign: "center",
     lineHeight: 22,
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
   modalButtons: {
     flexDirection: "row",
@@ -548,35 +604,27 @@ const styles = StyleSheet.create({
   },
   modalButtonCancel: {
     flex: 1,
-    backgroundColor: "#F1F5F9",
+    borderWidth: 1,
+    borderColor: Colors.border,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: BorderRadius.sm,
     alignItems: "center",
-    justifyContent: "center",
   },
   modalButtonCancelText: {
     fontSize: FontSizes.md,
-    fontWeight: FontWeights.bold,
-    color: "#475569",
+    fontWeight: FontWeights.medium,
+    color: Colors.ink,
   },
   modalButtonConfirm: {
     flex: 1,
-    backgroundColor: "#DC2626",
+    backgroundColor: Colors.ink,
     paddingVertical: 14,
-    borderRadius: 12,
-    flexDirection: "row",
+    borderRadius: BorderRadius.sm,
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    shadowColor: "#DC2626",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
   },
   modalButtonConfirmText: {
     fontSize: FontSizes.md,
-    fontWeight: FontWeights.bold,
+    fontWeight: FontWeights.medium,
     color: "#FFFFFF",
   },
 });

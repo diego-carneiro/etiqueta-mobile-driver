@@ -1,35 +1,56 @@
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  changeCustomerPassword,
   getCurrentCustomer,
-  getCustomerById,
-  getCustomerData,
-  type GetCustomersParams,
+  updateCustomer,
+  type CustomerUpdateParams,
   uploadCustomerProfilePhoto,
   type UploadCustomerProfilePhotoParams,
 } from "../services/customerService";
 
-export const useCustomer = ({ page, pageSize }: GetCustomersParams) =>
-  useQuery({
-    queryKey: ["customers", page, pageSize],
-    queryFn: () => getCustomerData({ page, pageSize }),
-    placeholderData: keepPreviousData,
-  });
+export const CURRENT_CUSTOMER_QUERY_KEY = ["customerMe"] as const;
 
-export const useCustomerById = (customerId: string) =>
+export const useCurrentCustomer = (options?: { enabled?: boolean }) =>
   useQuery({
-    queryKey: ["customer", customerId],
-    queryFn: () => getCustomerById(customerId),
-    enabled: !!customerId,
-  });
-
-export const useCurrentCustomer = () =>
-  useQuery({
-    queryKey: ["customerMe"],
+    queryKey: CURRENT_CUSTOMER_QUERY_KEY,
     queryFn: getCurrentCustomer,
+    enabled: options?.enabled ?? true,
   });
 
-export const useUploadCustomerProfilePhoto = () =>
+export const useUpdateCustomer = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      customerId,
+      params,
+    }: {
+      customerId: string;
+      params: CustomerUpdateParams;
+    }) => updateCustomer(customerId, params),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: CURRENT_CUSTOMER_QUERY_KEY }),
+  });
+};
+
+export const useChangeCustomerPassword = () =>
   useMutation({
+    mutationFn: ({
+      customerId,
+      newPassword,
+    }: {
+      customerId: string;
+      newPassword: string;
+    }) => changeCustomerPassword(customerId, newPassword),
+  });
+
+export const useUploadCustomerProfilePhoto = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
     mutationFn: (params: UploadCustomerProfilePhotoParams) =>
       uploadCustomerProfilePhoto(params),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: CURRENT_CUSTOMER_QUERY_KEY }),
   });
+};

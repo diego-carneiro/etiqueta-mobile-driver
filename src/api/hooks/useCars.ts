@@ -1,13 +1,15 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   createVehicle,
-  getVehicleById,
-  getVehicleByPlate,
-  VehicleParams,
+  updateVehicle,
+  type VehicleParams,
 } from "../services/carsService";
+import { CURRENT_CUSTOMER_QUERY_KEY } from "./useCustomer";
 
-export const useCreateVehicle = () =>
-  useMutation({
+export const useCreateVehicle = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
     mutationFn: ({
       customerId,
       params,
@@ -15,21 +17,23 @@ export const useCreateVehicle = () =>
       customerId: string;
       params: VehicleParams;
     }) => createVehicle(customerId, params),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: CURRENT_CUSTOMER_QUERY_KEY }),
   });
+};
 
-export const useVehicleById = (vehicleId: string) =>
-  useQuery({
-    queryKey: ["vehicle", vehicleId],
-    queryFn: () => getVehicleById(vehicleId),
-    enabled: !!vehicleId,
-  });
+export const useUpdateVehicle = () => {
+  const queryClient = useQueryClient();
 
-export const useVehicleByPlate = (
-  licensePlate: string,
-  options?: { enabled?: boolean },
-) =>
-  useQuery({
-    queryKey: ["vehicleByPlate", licensePlate],
-    queryFn: () => getVehicleByPlate(licensePlate),
-    enabled: options?.enabled ?? !!licensePlate,
+  return useMutation({
+    mutationFn: ({
+      vehicleId,
+      params,
+    }: {
+      vehicleId: string;
+      params: VehicleParams;
+    }) => updateVehicle(vehicleId, params),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: CURRENT_CUSTOMER_QUERY_KEY }),
   });
+};

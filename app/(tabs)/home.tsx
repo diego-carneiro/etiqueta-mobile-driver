@@ -4,19 +4,19 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  Platform,
   ActivityIndicator,
+  ScrollView,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { ArrowBigRight, Car } from "lucide-react-native";
 import {
   Colors,
   Spacing,
-  BorderRadius,
   FontSizes,
   FontWeights,
-  Shadows,
 } from "@/src/constants/Styles";
-import { useRouter } from "expo-router";
-import { Car } from "lucide-react-native";
+import { OutlinedBox, BadgeRow } from "@/components/ui";
 import { authStorage } from "@/src/api/authStorage";
 import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
 import {
@@ -27,20 +27,42 @@ import {
   findLabelItem,
 } from "@/src/utils/vehicleMaintenance";
 
+const RING_SIZE = 240;
+
+function MaintenanceCounter({ days }: { days: number | null }) {
+  const overdue = days !== null && days < 0;
+  const value = days === null ? "--" : Math.abs(days);
+  const unit = days !== null && Math.abs(days) === 1 ? "DIA" : "DIAS";
+  const color = overdue ? Colors.error : Colors.secondary;
+
+  let caption = "PARA A PRÓXIMA\nMANUTENÇÃO";
+  if (days === null) caption = "SEM MANUTENÇÃO\nPREVISTA";
+  else if (overdue) caption = "DE ATRASO NA\nMANUTENÇÃO";
+  else if (days === 0) caption = "MANUTENÇÃO\nPREVISTA PARA HOJE";
+
+  return (
+    <View style={[styles.ringOuter, { borderColor: color }]}>
+      <View style={[styles.ringInner, { backgroundColor: color }]}>
+        <Text style={styles.ringTag}>AVISO</Text>
+        <Text style={styles.ringValue}>
+          {value} {unit}
+        </Text>
+        <Text style={styles.ringCaption}>{caption}</Text>
+      </View>
+    </View>
+  );
+}
+
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [username, setUsername] = useState("Usuário");
   const { data: customer, isLoading } = useCurrentCustomer();
 
   useEffect(() => {
-    const loadUsername = async () => {
-      const storedUsername = await authStorage.getUsername();
-      if (storedUsername) {
-        setUsername(storedUsername);
-      }
-    };
-
-    loadUsername();
+    authStorage.getUsername().then((stored) => {
+      if (stored) setUsername(stored);
+    });
   }, []);
 
   useEffect(() => {
@@ -55,98 +77,74 @@ export default function HomeScreen() {
   const daysUntilChange = getDaysUntil(soonestItem?.nextChangeDate);
   const motorOilItem = findLabelItem(latestLabel, "óleo motor");
 
+  const openDetails = () => {
+    if (!vehicle) return;
+    router.push({
+      pathname: "/vehicle/details",
+      params: { vehicleId: vehicle.id },
+    });
+  };
+
   return (
-    <View style={styles.container}>
-      <View style={styles.headerContainer}>
-        <View style={styles.header}>
-          <Text style={styles.headerSubtitle}>Bem-vindo de volta,</Text>
-          <Text style={styles.headerTitle}>{username}</Text>
-        </View>
-        <View style={styles.headerCurve} />
-      </View>
+    <View style={[styles.container, { paddingTop: insets.top + Spacing.md }]}>
+      <Text style={styles.greeting} numberOfLines={2}>
+        Olá, {username}
+      </Text>
 
       {isLoading ? (
-        <View style={styles.loadingContainer}>
+        <View style={styles.centered}>
           <ActivityIndicator color={Colors.primary} size="large" />
         </View>
       ) : !vehicle ? (
-        <View style={styles.content}>
-          <View style={styles.emptyState}>
-            <Car color={Colors.textSecondary} size={40} strokeWidth={2} />
-            <Text style={styles.emptyStateText}>
-              Nenhum veículo cadastrado ainda.
-            </Text>
-          </View>
+        <View style={styles.centered}>
+          <Car color={Colors.textSecondary} size={40} strokeWidth={2} />
+          <Text style={styles.emptyText}>Nenhum veículo cadastrado ainda.</Text>
         </View>
       ) : (
-        <View style={styles.content}>
-          <View style={styles.vehicleCard}>
-            <View style={styles.vehicleIconContainer}>
-              <Car color="#0F172A" size={32} strokeWidth={2} />
-            </View>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.vehicleRow}>
+            <OutlinedBox style={styles.vehicleBox}>
+              {vehicle.licensePlate ?? "-"}
+            </OutlinedBox>
+            <OutlinedBox style={[styles.vehicleBox, styles.modelBox]}>
+              {vehicle.model ?? "-"}
+            </OutlinedBox>
+          </View>
 
-            <View style={styles.vehicleInfo}>
-              <Text style={styles.vehicleModel}>{vehicle.model}</Text>
-              <View style={styles.plateContainer}>
-                <View style={styles.plateBorder}>
-                  <Text style={styles.plateText}>{vehicle.licensePlate}</Text>
-                </View>
-              </View>
-            </View>
+          <View style={styles.counterRow}>
+            <View style={styles.arrowSpacer} />
+            <MaintenanceCounter days={daysUntilChange} />
+            <TouchableOpacity
+              style={styles.arrowButton}
+              onPress={openDetails}
+              accessibilityLabel="Ver detalhes do veículo"
+              hitSlop={12}
+            >
+              <ArrowBigRight
+                color={Colors.accentBlue}
+                fill={Colors.accentBlue}
+                size={48}
+                strokeWidth={1}
+              />
+            </TouchableOpacity>
           </View>
 
           {motorOilItem && (
-            <View style={styles.badgesRow}>
-              {[
+            <BadgeRow
+              large
+              style={styles.badges}
+              labels={[
                 motorOilItem.brand,
                 motorOilItem.viscosity,
                 motorOilItem.composition,
                 motorOilItem.packageType,
-              ]
-                .filter(Boolean)
-                .map((label) => (
-                  <View key={label} style={styles.badge}>
-                    <Text style={styles.badgeText}>{label}</Text>
-                  </View>
-                ))}
-            </View>
+              ]}
+            />
           )}
-
-          <View style={styles.counterSection}>
-            <View style={styles.counterOuterCircle}>
-              <View style={styles.counterInnerCircle}>
-                <View style={styles.counterContent}>
-                  <Text style={styles.counterNumber}>
-                    {daysUntilChange ?? "-"}
-                  </Text>
-                  <Text style={styles.counterLabel}>DIAS</Text>
-                  <View style={styles.counterDivider} />
-                  <Text style={styles.counterSubtext}>
-                    PARA A PRÓXIMA{"\n"}TROCA
-                  </Text>
-                </View>
-              </View>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={styles.detailsButton}
-            onPress={() =>
-              router.push({
-                pathname: "/vehicle/details",
-                params: { vehicleId: vehicle.id },
-              })
-            }
-            activeOpacity={0.8}
-          >
-            <Text style={styles.detailsButtonText}>
-              Ver mais detalhes do veículo
-            </Text>
-            <View style={styles.detailsArrow}>
-              <Text style={styles.arrowIcon}>→</Text>
-            </View>
-          </TouchableOpacity>
-        </View>
+        </ScrollView>
       )}
     </View>
   );
@@ -155,218 +153,99 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: Colors.background,
   },
-
-  headerContainer: {
-    backgroundColor: "#0F172A",
-    paddingTop: 70,
-    paddingBottom: 80,
+  greeting: {
+    fontSize: 34,
+    fontWeight: FontWeights.regular,
+    color: Colors.textPrimary,
+    paddingHorizontal: Spacing.xl,
   },
-  header: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.md,
-  },
-  headerSubtitle: {
-    color: "rgba(255, 255, 255, 0.7)",
-    fontSize: FontSizes.sm,
-    fontWeight: FontWeights.medium,
-    marginBottom: 4,
-    letterSpacing: 0.5,
-  },
-  headerTitle: {
-    color: "#FFFFFF",
-    fontSize: 32,
-    fontWeight: FontWeights.bold,
-    letterSpacing: -0.5,
-  },
-  headerCurve: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 40,
-    backgroundColor: "#F8FAFC",
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-  },
-
-  content: {
-    flex: 1,
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xl,
-    justifyContent: "space-between",
-  },
-  loadingContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptyState: {
+  centered: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.md,
   },
-  emptyStateText: {
+  emptyText: {
     fontSize: FontSizes.md,
     color: Colors.textSecondary,
     textAlign: "center",
   },
-  badgesRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-    marginTop: Spacing.md,
-  },
-  badge: {
-    backgroundColor: Colors.badgeDark,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: BorderRadius.full,
-  },
-  badgeText: {
-    color: Colors.cardBg,
-    fontSize: FontSizes.xs,
-    fontWeight: FontWeights.semibold,
-  },
-  vehicleCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: Spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  vehicleIconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#F1F5F9",
-    alignItems: "center",
+  content: {
+    flexGrow: 1,
     justifyContent: "center",
-    marginRight: Spacing.md,
-  },
-  vehicleInfo: {
-    flex: 1,
-    justifyContent: "space-around",
-    flexDirection: "row",
-  },
-  vehicleModel: {
-    fontSize: 18,
-    fontWeight: FontWeights.bold,
-    color: "#0F172A",
-    marginBottom: 6,
-  },
-  plateContainer: {
-    alignSelf: "flex-start",
-  },
-  plateBorder: {
-    borderWidth: 2,
-    borderColor: "#0F172A",
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    backgroundColor: "#FFFFFF",
-  },
-  plateText: {
-    fontSize: 14,
-    fontWeight: FontWeights.bold,
-    color: "#0F172A",
-    letterSpacing: 2,
-    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+    paddingVertical: Spacing.lg,
   },
 
-  counterSection: {
+  vehicleRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: Spacing.xl + Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  vehicleBox: {
+    minWidth: 110,
+    maxWidth: "45%",
+  },
+  modelBox: {
+    minWidth: 140,
+  },
+
+  counterRow: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
   },
-  counterOuterCircle: {
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: "#FEF3C7",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#F59E0B",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 10,
+  arrowSpacer: {
+    width: 56,
   },
-  counterInnerCircle: {
-    width: 184,
-    height: 184,
-    borderRadius: 92,
-    backgroundColor: "#F59E0B",
+  arrowButton: {
+    width: 56,
+    alignItems: "flex-end",
+  },
+  ringOuter: {
+    width: RING_SIZE,
+    height: RING_SIZE,
+    borderRadius: RING_SIZE / 2,
+    borderWidth: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  counterContent: {
+  ringInner: {
+    width: RING_SIZE - 52,
+    height: RING_SIZE - 52,
+    borderRadius: (RING_SIZE - 52) / 2,
+    borderWidth: 1,
+    borderColor: "#6B6B6B",
     alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: Spacing.md,
   },
-  counterNumber: {
+  ringTag: {
     color: "#FFFFFF",
-    fontSize: 64,
-    fontWeight: FontWeights.bold,
-    lineHeight: 64,
+    fontSize: FontSizes.xs,
+    fontWeight: FontWeights.semibold,
+    marginBottom: Spacing.md,
   },
-  counterLabel: {
+  ringValue: {
     color: "#FFFFFF",
-    fontSize: FontSizes.xl,
+    fontSize: 40,
     fontWeight: FontWeights.bold,
-    marginTop: 4,
+    textDecorationLine: "underline",
   },
-  counterDivider: {
-    width: 64,
-    height: 2,
-    backgroundColor: "rgba(255, 255, 255, 0.5)",
-    marginVertical: Spacing.sm,
-  },
-  counterSubtext: {
+  ringCaption: {
     color: "#FFFFFF",
     fontSize: FontSizes.xs,
     fontWeight: FontWeights.semibold,
     textAlign: "center",
-    paddingHorizontal: Spacing.md,
-    lineHeight: 16,
+    marginTop: Spacing.sm,
   },
-
-  detailsButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#0F172A",
-    paddingVertical: 18,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: 16,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  detailsButtonText: {
-    color: "#FFFFFF",
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.bold,
-    flex: 1,
-  },
-  detailsArrow: {
-    width: 32,
-    height: 32,
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  arrowIcon: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: FontWeights.bold,
+  badges: {
+    marginTop: Spacing.lg,
+    paddingHorizontal: Spacing.xl,
+    columnGap: Spacing.xl,
+    rowGap: Spacing.sm,
   },
 });
