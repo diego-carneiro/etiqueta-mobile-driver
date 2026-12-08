@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import {
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
   StyleSheet,
   Alert,
@@ -10,15 +9,23 @@ import {
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check } from "lucide-react-native";
 import {
   Colors,
+  Fonts,
   Spacing,
-  BorderRadius,
   FontSizes,
-  FontWeights,
+  LogoSizes,
 } from "@/src/constants/Styles";
-import { Button, Field, StepNav, StepProgress } from "@/components/ui";
+import {
+  Button,
+  Checkbox,
+  Field,
+  Logo,
+  StepNav,
+  StepProgress,
+  TextLink,
+  Title,
+} from "@/components/ui";
 import { useRouter } from "expo-router";
 import { useRegisterAuth } from "@/src/api/hooks/useRegisterAuth";
 import { getApiErrorMessage } from "@/src/api/errors";
@@ -219,10 +226,10 @@ export default function RegisterScreen() {
 
   const renderAccountStep = () => (
     <View style={styles.form}>
-      <Text style={styles.title}>Cadastro</Text>
+      <Title style={styles.title}>Criar conta</Title>
 
       <Field
-        placeholder="Email"
+        placeholder="E-mail"
         value={accountData.email}
         onChangeText={(text) => setAccountData({ ...accountData, email: text })}
         keyboardType="email-address"
@@ -247,42 +254,28 @@ export default function RegisterScreen() {
         editable={!isPending}
       />
 
-      <TouchableOpacity
-        style={styles.termsBar}
-        onPress={() => setTermsAccepted(!termsAccepted)}
+      <Checkbox
+        checked={termsAccepted}
+        onToggle={() => setTermsAccepted(!termsAccepted)}
+        label="Aceito os termos de uso"
         disabled={isPending}
-        activeOpacity={0.85}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: termsAccepted }}
-      >
-        <Text style={styles.termsText}>Aceito os termos de uso</Text>
-        <View style={styles.termsCheckbox}>
-          {termsAccepted && <Check color={Colors.ink} size={20} strokeWidth={3} />}
-        </View>
-      </TouchableOpacity>
-
-      <Button
-        title="Avançar"
-        variant="dark"
-        onPress={handleNext}
-        disabled={isPending}
-        style={styles.advanceButton}
       />
     </View>
   );
 
   const renderPersonalStep = () => (
     <View style={styles.form}>
-      <Text style={styles.title}>Cadastro</Text>
+      <Title style={styles.title}>Seus dados</Title>
 
       <Field
-        placeholder="Nome"
+        placeholder="Nome completo"
         value={personalData.name}
         onChangeText={setPersonal("name")}
+        autoComplete="name"
         editable={!isPending}
       />
       <Field
-        placeholder="CPF/CNPJ"
+        placeholder="CPF"
         maxLength={18}
         value={personalData.customerTaxId}
         onChangeText={setPersonal("customerTaxId")}
@@ -294,13 +287,14 @@ export default function RegisterScreen() {
         value={personalData.phoneNumber}
         onChangeText={setPersonal("phoneNumber")}
         keyboardType="phone-pad"
+        autoComplete="tel"
         editable={!isPending}
       />
 
-      <Text style={[styles.title, styles.subtitle]}>Endereço</Text>
+      <Text style={styles.sectionTitle}>Endereço</Text>
 
       <Field
-        placeholder="Cep"
+        placeholder="CEP"
         maxLength={9}
         value={personalData.postalCode}
         onChangeText={setPersonal("postalCode")}
@@ -345,7 +339,7 @@ export default function RegisterScreen() {
           style={styles.flex3}
         />
         <Field
-          placeholder="Estado"
+          placeholder="UF"
           value={personalData.state}
           onChangeText={(text) => setPersonal("state")(text.toUpperCase())}
           autoCapitalize="characters"
@@ -359,10 +353,10 @@ export default function RegisterScreen() {
 
   const renderVehicleStep = () => (
     <View style={styles.form}>
-      <Text style={styles.title}>CADASTRO VEÍCULO</Text>
+      <Title style={styles.title}>Cadastro do veículo</Title>
 
       <Field
-        placeholder="PLACA"
+        placeholder="Placa"
         maxLength={8}
         value={vehicleData.licensePlate}
         onChangeText={(text) => setVehicle("licensePlate")(text.toUpperCase())}
@@ -370,67 +364,79 @@ export default function RegisterScreen() {
         editable={!isPending}
       />
       <Field
-        placeholder="FABRICANTE"
+        placeholder="Fabricante"
         value={vehicleData.brand}
         onChangeText={setVehicle("brand")}
         editable={!isPending}
       />
       <Field
-        placeholder="MODELO"
+        placeholder="Modelo"
         value={vehicleData.model}
         onChangeText={setVehicle("model")}
         editable={!isPending}
       />
       <Field
-        placeholder="ANO"
+        placeholder="Ano"
         maxLength={4}
         value={vehicleData.year}
         onChangeText={setVehicle("year")}
         keyboardType="numeric"
         editable={!isPending}
-        style={styles.yearField}
       />
     </View>
   );
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { paddingTop: insets.top + Spacing.md }]}
+      style={[styles.container, { paddingTop: insets.top + Spacing.sm }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <StepProgress step={currentStep} total={TOTAL_STEPS} />
+      {/* Isotipo azul · 48 dp, centro do topo, igual nos 3 passos */}
+      <View style={styles.topBar}>
+        <View style={styles.topSide} />
+        <Logo variant="isotipo" width={LogoSizes.isotipoHeader} />
+        <View style={[styles.topSide, styles.topSideRight]}>
+          {currentStep === 1 && (
+            <TextLink
+              title="Pular"
+              onPress={() => router.replace("/(auth)/login")}
+            />
+          )}
+        </View>
+      </View>
 
-      <View style={styles.skipRow}>
-        {currentStep === 1 && (
-          <TouchableOpacity
-            onPress={() => router.replace("/(auth)/login")}
-            hitSlop={12}
-          >
-            <Text style={styles.skipText}>Pular</Text>
-          </TouchableOpacity>
-        )}
+      <View style={styles.progress}>
+        <StepProgress step={currentStep} total={TOTAL_STEPS} />
       </View>
 
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         {currentStep === 1 && renderAccountStep()}
         {currentStep === 2 && renderPersonalStep()}
         {currentStep === 3 && renderVehicleStep()}
       </ScrollView>
 
-      {currentStep > 1 && (
-        <View style={{ paddingBottom: insets.bottom + Spacing.lg }}>
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + Spacing.lg }]}>
+        {currentStep === 1 ? (
+          <Button
+            title="Avançar"
+            variant="primary"
+            onPress={handleNext}
+            disabled={isPending}
+          />
+        ) : (
           <StepNav
             onBack={handleBack}
             onNext={handleNext}
             nextLabel={currentStep === TOTAL_STEPS ? "Concluir" : "Avançar"}
             loading={isPending}
           />
-        </View>
-      )}
+        )}
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -440,39 +446,42 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  skipRow: {
-    minHeight: 40,
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.lg,
+    minHeight: 44,
+  },
+  topSide: {
+    width: 64,
+  },
+  topSideRight: {
     alignItems: "flex-end",
-    justifyContent: "center",
+  },
+  progress: {
     paddingHorizontal: Spacing.lg,
     marginTop: Spacing.md,
-  },
-  skipText: {
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.bold,
-    color: Colors.textLight,
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xl,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.lg,
   },
   form: {
-    gap: Spacing.md,
+    gap: Spacing.sm + 4,
   },
   title: {
-    fontSize: FontSizes.xxl,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
-    textAlign: "center",
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.xl,
-  },
-  subtitle: {
-    marginTop: Spacing.lg,
     marginBottom: Spacing.sm,
+  },
+  sectionTitle: {
+    marginTop: Spacing.sm,
+    fontFamily: Fonts.subtitle,
+    fontSize: FontSizes.lg,
+    color: Colors.textPrimary,
   },
   row: {
     flexDirection: "row",
@@ -480,38 +489,14 @@ const styles = StyleSheet.create({
   },
   flex1: {
     flex: 1,
+    minWidth: 0,
   },
   flex3: {
     flex: 3,
+    minWidth: 0,
   },
-  yearField: {
-    marginTop: Spacing.sm,
-  },
-  termsBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.ink,
-    borderRadius: BorderRadius.sm,
-    paddingVertical: Spacing.md - 2,
-    paddingHorizontal: Spacing.md,
-  },
-  termsText: {
-    flex: 1,
-    textAlign: "center",
-    color: "#FFFFFF",
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.medium,
-  },
-  termsCheckbox: {
-    width: 32,
-    height: 32,
-    borderRadius: BorderRadius.xs,
-    backgroundColor: "#E6E6E6",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  advanceButton: {
-    marginTop: Spacing.lg,
+  bottom: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
   },
 });

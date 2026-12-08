@@ -1,42 +1,59 @@
 /**
- * Tema visual — Nova Versão (protótipo MIRO "Etiqueta digital").
+ * Tema visual — "Cliente · Novo Visual" (pranchas MIRO em assets/guide/Miro)
+ * + Manual da marca v1 (assets/guide/Etiqueta_Digital_Manual_v1.pdf).
  *
- * Linguagem: fundo branco, caixas com contorno fino escuro, pílulas escuras
- * para especificações do óleo, verde para ação principal, azul para
- * navegação/ação secundária e laranja para o aviso de manutenção.
+ * Paleta oficial: #121CFA (azul elétrico), #5EC667 (verde de apoio),
+ * #00020E (preto profundo), #E5F4FF (azul muito claro).
+ * Tipografia: Oxanium (títulos/subtítulos) + Manrope (texto corrido).
+ *
+ * Regra do projeto: NENHUMA tela usa fundo branco puro. O fundo é um branco
+ * levemente acinzentado (#E5E5EA, o cinza claro do sistema da Apple).
+ * Branco puro só aparece em superfícies sobre o fundo (cards, campos).
  */
 export const Colors = {
-  // Navegação / destaque (aba ativa, links, indicadores de carregamento)
-  primary: '#3B64B0',
-  accentBlue: '#5E97EE',      // Botão secundário azul ("Histórico completo") e seta
-  secondary: '#F99F4C',      // Laranja do aviso de manutenção
+  // Marca
+  primary: '#121CFA',        // Azul elétrico — ação principal, aba ativa, links
+  brandGreen: '#5EC667',     // Verde de apoio — anel "Em dia"
+  ink: '#00020E',            // Preto profundo — títulos, pílulas, botão escuro
+  brandLight: '#E5F4FF',     // Azul muito claro — chips de placa/modelo, avatar
 
-  success: '#2EC55A',        // Verde: ação principal / item concluído
-  warning: '#F99F4C',
-  warningBg: '#FFF5B8',      // Fundo amarelo do cadastro pendente
-  error: '#E07070',          // Vermelho suave (próxima revisão / rejeitado)
-  errorBg: '#FDE3E3',
+  // Fundo e superfícies
+  background: '#E5E5EA',     // Fundo de TODAS as telas (nunca #FFF)
+  surface: '#FFFFFF',        // Cards e campos sobre o fundo
+  border: '#D3D7DF',         // Contorno de cards e campos
+  divider: '#D3D7DF',        // Linhas entre itens
+  track: '#C9CED8',          // Parte vazia da barra de progresso
 
-  ink: '#2B2C31',            // Botões escuros, pílulas, contornos
-  background: '#FFFFFF',
-  cardBg: '#FFFFFF',
-  panel: '#EFEFF1',          // Painel cinza da seção "Configuração"
-  avatarBg: '#D6D6D6',
+  // Texto
+  textPrimary: '#00020E',
+  textSecondary: '#5B6270',
+  textMuted: '#8A919C',
+  placeholder: '#8A919C',
+  onPrimary: '#FFFFFF',
 
-  badgeNeutral: '#EFEFF1',
-  badgeDark: '#2B2C31',
+  // Anel de status do painel
+  statusPending: '#121CFA',  // Pendente — azul da marca
+  statusAttention: '#F0892A',// Atenção — poucos dias
+  statusExpired: '#C8102E',  // Vencido
+  statusOk: '#5EC667',       // Em dia — verde só no anel
+  statusOkText: '#2E7D32',   // Em dia — número em verde escuro
+  statusNone: '#8A919C',     // Sem etiqueta
 
-  textPrimary: '#1F1F1F',
-  textSecondary: '#5C5C5C',
-  textLight: '#8E8E8E',
+  // Avisos
+  warningBg: '#FBF0C9',      // Card amarelo do cadastro pendente
+  errorBg: '#FBE3E6',
 
-  border: '#2B2C31',         // Contorno das caixas e campos
-  borderLight: '#DADADA',    // Contorno suave dos cards do perfil
-  track: '#BDBDBD',          // Trilho da barra de progresso do cadastro
+  overlay: 'rgba(0, 2, 14, 0.5)',
+};
 
-  overlay: 'rgba(0, 0, 0, 0.5)',
-  whiteTransparent: 'rgba(255, 255, 255, 0.2)',
-  whiteTransparent80: 'rgba(255, 255, 255, 0.8)',
+/** Famílias carregadas em app/_layout.tsx (pacotes @expo-google-fonts). */
+export const Fonts = {
+  title: 'Oxanium_800ExtraBold',     // Títulos
+  subtitle: 'Oxanium_700Bold',       // Subtítulos, números, pílulas
+  regular: 'Manrope_400Regular',     // Texto corrido
+  medium: 'Manrope_500Medium',
+  semibold: 'Manrope_600SemiBold',
+  bold: 'Manrope_700Bold',
 };
 
 export const Spacing = {
@@ -51,78 +68,30 @@ export const Spacing = {
 export const BorderRadius = {
   xs: 4,
   sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
+  md: 10,
+  lg: 12,
+  xl: 16,
   full: 999,
 };
 
 export const FontSizes = {
   xs: 12,
-  sm: 14,
-  md: 16,
-  lg: 18,
+  sm: 13,
+  md: 15,
+  lg: 17,
   xl: 20,
-  xxl: 24,
-  xxxl: 32,
-  huge: 48,
-  massive: 60,
+  xxl: 26,
+  huge: 40,
 };
 
-export const FontWeights = {
-  regular: '400' as const,
-  medium: '500' as const,
-  semibold: '600' as const,
-  bold: '700' as const,
+/** Tamanhos de logo definidos nas pranchas (largura em dp). */
+export const LogoSizes = {
+  isotipoHeader: 48,   // Topo das telas
+  isotipoEmpty: 96,    // Estados vazios / cadastro pendente
+  vertical: 160,       // Splash e login
+  horizontal: 220,     // Cartão da etiqueta
+  wordmark: 160,       // Rodapé do perfil
 };
 
-// O protótipo é "flat": sem sombras. Mantido para compatibilidade.
-export const Shadows = {
-  card: {},
-  button: {},
-  header: {},
-  floatingButton: {},
-  counter: {},
-};
-
-export const IconSizes = {
-  sm: 20,
-  md: 24,
-  lg: 28,
-  xl: 32,
-};
-
-export const CommonStyles = {
-  // Caixa com contorno (campos, linhas de lista)
-  outlinedBox: {
-    backgroundColor: Colors.cardBg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: BorderRadius.sm,
-  },
-
-  card: {
-    backgroundColor: Colors.cardBg,
-    borderRadius: BorderRadius.xl,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    padding: Spacing.md,
-  },
-
-  badgeDark: {
-    backgroundColor: Colors.badgeDark,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: BorderRadius.md,
-  },
-
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-
-  paddingHorizontal: {
-    paddingHorizontal: Spacing.lg,
-  },
-};
+/** Dias restantes a partir dos quais o anel passa de "Em dia" para "Atenção". */
+export const ATTENTION_DAYS = 15;

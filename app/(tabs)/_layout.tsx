@@ -1,29 +1,7 @@
 import { Tabs } from "expo-router";
-import { Text, View, StyleSheet } from "react-native";
-import { House, CalendarDays, User } from "lucide-react-native";
-import { Colors, FontWeights } from "@/src/constants/Styles";
+import { House, Calendar, User } from "lucide-react-native";
+import { Colors, Fonts } from "@/src/constants/Styles";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-function TabLabel({ label, focused }: { label: string; focused: boolean }) {
-  return (
-    <View style={styles.labelContainer}>
-      <Text
-        style={[
-          styles.label,
-          { color: focused ? Colors.primary : Colors.textPrimary },
-        ]}
-      >
-        {label}
-      </Text>
-      <View
-        style={[
-          styles.underline,
-          { backgroundColor: focused ? Colors.primary : "transparent" },
-        ]}
-      />
-    </View>
-  );
-}
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
@@ -33,31 +11,31 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.textPrimary,
+        tabBarInactiveTintColor: Colors.textSecondary,
         sceneStyle: { backgroundColor: Colors.background },
         tabBarStyle: {
           backgroundColor: Colors.background,
-          borderTopWidth: 0,
+          borderTopWidth: 1,
+          borderTopColor: Colors.divider,
           elevation: 0,
           shadowOpacity: 0,
-          paddingTop: 10,
-          paddingBottom: insets.bottom,
-          height: 84 + insets.bottom,
+          paddingTop: 8,
+          paddingBottom: insets.bottom + 4,
+          height: 68 + insets.bottom,
         },
-        tabBarIconStyle: {
-          marginBottom: 6,
+        tabBarLabelStyle: {
+          fontFamily: Fonts.semibold,
+          fontSize: 12,
+          marginTop: 2,
         },
       }}
     >
       <Tabs.Screen
         name="home"
         options={{
-          title: "Home",
-          tabBarLabel: ({ focused }) => (
-            <TabLabel label="Home" focused={focused} />
-          ),
-          tabBarIcon: ({ color }) => (
-            <House color={color} size={26} strokeWidth={2} />
+          title: "Início",
+          tabBarIcon: ({ color, focused }) => (
+            <House color={color} size={24} strokeWidth={focused ? 2.4 : 1.8} />
           ),
         }}
       />
@@ -66,11 +44,8 @@ export default function TabLayout() {
         name="history"
         options={{
           title: "Histórico",
-          tabBarLabel: ({ focused }) => (
-            <TabLabel label="HISTÓRICO" focused={focused} />
-          ),
-          tabBarIcon: ({ color }) => (
-            <CalendarDays color={color} size={26} strokeWidth={2} />
+          tabBarIcon: ({ color, focused }) => (
+            <Calendar color={color} size={24} strokeWidth={focused ? 2.4 : 1.8} />
           ),
         }}
       />
@@ -79,11 +54,8 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: "Perfil",
-          tabBarLabel: ({ focused }) => (
-            <TabLabel label="PERFIL" focused={focused} />
-          ),
-          tabBarIcon: ({ color }) => (
-            <User color={color} size={26} strokeWidth={2} />
+          tabBarIcon: ({ color, focused }) => (
+            <User color={color} size={24} strokeWidth={focused ? 2.4 : 1.8} />
           ),
         }}
       />
@@ -95,29 +67,6 @@ export default function TabLayout() {
           tabBarStyle: { display: "none" },
         }}
       />
-
-      <Tabs.Screen
-        name="vehicle/details"
-        options={{
-          href: null,
-        }}
-      />
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  labelContainer: {
-    alignItems: "center",
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: FontWeights.medium,
-  },
-  underline: {
-    marginTop: 6,
-    height: 2,
-    width: 56,
-    borderRadius: 1,
-  },
-});

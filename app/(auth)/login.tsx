@@ -2,21 +2,22 @@ import React, { useState } from "react";
 import {
   View,
   Text,
-  TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  Image,
   Alert,
   Keyboard,
+  ScrollView,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Colors,
+  Fonts,
   Spacing,
   FontSizes,
-  FontWeights,
+  LogoSizes,
 } from "@/src/constants/Styles";
-import { Button, Field } from "@/components/ui";
+import { Button, Field, Logo, TextLink, Title } from "@/components/ui";
 import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
 import { isApproved } from "@/src/api/types/enums";
 import { getApiErrorMessage } from "@/src/api/errors";
@@ -30,6 +31,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState(MOCK_MODE ? MOCK_LOGIN.password : "");
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const { mutateAsync: login, isPending: isLoading } = useLoginAuth();
+  const insets = useSafeAreaInsets();
 
   React.useEffect(() => {
     const showSub = Keyboard.addListener("keyboardDidShow", () => {
@@ -78,25 +80,32 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <View
-        style={[
+      <ScrollView
+        contentContainerStyle={[
           styles.content,
-          isKeyboardVisible && styles.contentKeyboardVisible,
+          {
+            paddingTop: insets.top + (isKeyboardVisible ? Spacing.lg : 72),
+            paddingBottom: insets.bottom + Spacing.lg,
+          },
         ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
+        {/* Logo vertical azul · 160 dp, centralizado, 72 dp abaixo da barra de status */}
         {!isKeyboardVisible && (
-          <View style={styles.logoContainer}>
-            <Image
-              source={require("../../assets/images/logo.png")}
-              style={styles.logo}
-              resizeMode="contain"
-            />
-          </View>
+          <Logo variant="vertical" width={LogoSizes.vertical} style={styles.logo} />
         )}
+
+        <Title center style={styles.title}>Entrar</Title>
+        <Text style={styles.subtitle}>
+          A troca de óleo do seu carro{"\n"}no padrão certo.
+        </Text>
+
+        <View style={styles.spacer} />
 
         <View style={styles.form}>
           <Field
-            placeholder="Email"
+            placeholder="E-mail"
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -104,7 +113,6 @@ export default function LoginScreen() {
             autoComplete="email"
             editable={!isLoading}
           />
-
           <Field
             placeholder="Senha"
             value={password}
@@ -114,9 +122,12 @@ export default function LoginScreen() {
             editable={!isLoading}
           />
 
-          <TouchableOpacity style={styles.forgotPassword} disabled={isLoading}>
-            <Text style={styles.forgotPasswordText}>Esqueceu a senha?</Text>
-          </TouchableOpacity>
+          <TextLink
+            title="Esqueceu a senha?"
+            color={Colors.textSecondary}
+            style={styles.forgot}
+            disabled={isLoading}
+          />
 
           <Button
             title="Entrar"
@@ -124,23 +135,16 @@ export default function LoginScreen() {
             onPress={handleLogin}
             loading={isLoading}
           />
-
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>ou</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
           <Button
-            title="Criar nova conta"
-            variant="outline"
+            title="Criar conta"
+            variant="light"
             onPress={() => router.push("/(auth)/register")}
             disabled={isLoading}
           />
 
           <MockLoginHint />
         </View>
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -151,53 +155,33 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: Spacing.lg,
-    justifyContent: "center",
-  },
-  contentKeyboardVisible: {
-    justifyContent: "flex-start",
-    paddingTop: Spacing.xxl,
-  },
-
-  logoContainer: {
-    alignItems: "center",
-    marginBottom: Spacing.xl,
   },
   logo: {
-    width: "75%",
-    maxWidth: 300,
-    height: undefined,
-    aspectRatio: 1800 / 964,
+    alignSelf: "center",
+    marginBottom: Spacing.lg,
   },
-
+  title: {
+    fontSize: FontSizes.xxl,
+  },
+  subtitle: {
+    marginTop: Spacing.sm,
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.md,
+    lineHeight: 21,
+    color: Colors.textSecondary,
+    textAlign: "center",
+  },
+  spacer: {
+    flexGrow: 1,
+    minHeight: Spacing.xl,
+  },
   form: {
-    gap: Spacing.md,
+    gap: Spacing.sm + 4,
   },
-
-  forgotPassword: {
+  forgot: {
     alignSelf: "flex-end",
-    marginBottom: Spacing.sm,
-  },
-  forgotPasswordText: {
-    fontSize: FontSizes.sm,
-    color: Colors.textSecondary,
-    fontWeight: FontWeights.semibold,
-  },
-
-  divider: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: Spacing.sm,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: Colors.borderLight,
-  },
-  dividerText: {
-    marginHorizontal: Spacing.md,
-    fontSize: FontSizes.sm,
-    color: Colors.textSecondary,
+    marginBottom: Spacing.xs,
   },
 });

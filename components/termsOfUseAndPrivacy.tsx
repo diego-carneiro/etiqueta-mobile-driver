@@ -7,7 +7,9 @@ import {
   TouchableOpacity,
   StatusBar,
 } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { ChevronLeft } from "lucide-react-native";
+import { BorderRadius, Colors, Fonts } from "@/src/constants/Styles";
 
 interface TermsOfUseAndPrivacyProps {
   onBack: () => void;
@@ -18,7 +20,7 @@ export default function TermsOfUseAndPrivacy({
 }: TermsOfUseAndPrivacyProps) {
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <StatusBar barStyle="dark-content" backgroundColor={Colors.background} />
 
       <View style={styles.header}>
         <TouchableOpacity
@@ -27,7 +29,7 @@ export default function TermsOfUseAndPrivacy({
           activeOpacity={0.7}
           accessibilityLabel="Voltar para a tela anterior"
         >
-          <Text style={styles.backIcon}>‹</Text>
+          <ChevronLeft color={Colors.ink} size={26} strokeWidth={2.5} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Avisos Legais</Text>
         <View style={styles.headerRightSpacer} />
@@ -290,7 +292,7 @@ export default function TermsOfUseAndPrivacy({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.background,
   },
   header: {
     flexDirection: "row",
@@ -298,23 +300,17 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.background,
   },
   backButton: {
     padding: 8,
     width: 44,
     alignItems: "flex-start",
   },
-  backIcon: {
-    fontSize: 36,
-    lineHeight: 38,
-    color: "#2B2C31",
-    fontWeight: "700",
-  },
   headerTitle: {
+    fontFamily: Fonts.title,
     fontSize: 20,
-    fontWeight: "700",
-    color: "#1F1F1F",
+    color: Colors.textPrimary,
     flex: 1,
     textAlign: "center",
   },
@@ -323,40 +319,41 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.background,
   },
   contentContainer: {
     padding: 16,
     paddingBottom: 40,
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 8,
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.lg,
     borderWidth: 1,
-    borderColor: "#2B2C31",
+    borderColor: Colors.border,
     padding: 20,
     marginBottom: 20,
   },
   cardTitle: {
+    fontFamily: Fonts.title,
     fontSize: 22,
-    fontWeight: "bold",
-    color: "#1F1F1F",
+    color: Colors.primary,
     marginBottom: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#DADADA",
+    borderBottomColor: Colors.divider,
   },
   sectionTitle: {
+    fontFamily: Fonts.subtitle,
     fontSize: 16,
-    fontWeight: "700",
-    color: "#1F1F1F",
+    color: Colors.textPrimary,
     marginTop: 20,
     marginBottom: 8,
   },
   paragraph: {
+    fontFamily: Fonts.regular,
     fontSize: 14,
     lineHeight: 22,
-    color: "#5C5C5C",
+    color: Colors.textSecondary,
     marginBottom: 12,
   },
   bulletList: {
@@ -364,17 +361,18 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   listItem: {
+    fontFamily: Fonts.regular,
     fontSize: 14,
     lineHeight: 22,
-    color: "#5C5C5C",
+    color: Colors.textSecondary,
     marginBottom: 8,
   },
   bold: {
-    fontWeight: "700",
-    color: "#1F1F1F",
+    fontFamily: Fonts.bold,
+    color: Colors.textPrimary,
   },
   highlight: {
-    color: "#3B64B0",
+    color: Colors.primary,
     marginTop: 8,
   },
 });

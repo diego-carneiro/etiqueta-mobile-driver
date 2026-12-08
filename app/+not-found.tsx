@@ -1,15 +1,15 @@
 import { Link, Stack } from 'expo-router';
-import { StyleSheet } from 'react-native';
-
-import { Text, View } from '@/components/Themed';
+import { StyleSheet, Text, View } from 'react-native';
+import { Logo, Title } from '@/components/ui';
+import { Colors, Fonts, LogoSizes, Spacing } from '@/src/constants/Styles';
 
 export default function NotFoundScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Ops!' }} />
       <View style={styles.container}>
-        <Text style={styles.title}>Esta tela não existe.</Text>
-
+        <Logo variant="isotipo" width={LogoSizes.isotipoEmpty} />
+        <Title center style={styles.title}>Esta tela não existe</Title>
         <Link href="/(tabs)/home" style={styles.link}>
           <Text style={styles.linkText}>Voltar para o início</Text>
         </Link>
@@ -23,18 +23,20 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    padding: Spacing.lg,
+    backgroundColor: Colors.background,
   },
   title: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    marginTop: Spacing.lg,
+    fontSize: 22,
   },
   link: {
-    marginTop: 15,
-    paddingVertical: 15,
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.md,
   },
   linkText: {
-    fontSize: 14,
-    color: '#3B64B0',
+    fontFamily: Fonts.bold,
+    fontSize: 15,
+    color: Colors.primary,
   },
 });

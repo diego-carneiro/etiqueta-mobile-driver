@@ -37,10 +37,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/logo.png",
-          "imageWidth": 172,
+          "image": "./assets/images/brand/ed-logo-vertical-claro.png",
+          "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF"
+          "backgroundColor": "#121CFA"
         }
       ]
     ],
@@ -52,6 +52,7 @@
       "eas": {
         "projectId": "beec2c23-c847-4067-a173-d6412878cb4b"
       }
-    }
+    },
+    "backgroundColor": "#E5E5EA"
   }
 }

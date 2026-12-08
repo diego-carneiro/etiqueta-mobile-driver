@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { MaterialIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Colors,
+  Fonts,
   Spacing,
   BorderRadius,
   FontSizes,
-  FontWeights,
+  LogoSizes,
 } from "@/src/constants/Styles";
-import { Button } from "@/components/ui";
+import { Button, Logo, TextLink, Title } from "@/components/ui";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { authStorage } from "@/src/api/authStorage";
@@ -25,7 +25,7 @@ export default function PendingApprovalScreen() {
   const [status, setStatus] = useState<ApprovalStatus | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const checkStatus = useCallback(async () => {
+  const checkStatus = useCallback(async (manual = false) => {
     const token = await authStorage.getToken();
     setHasSession(!!token);
     if (!token) {
@@ -52,7 +52,7 @@ export default function PendingApprovalScreen() {
         return;
       }
 
-      if (current === ApprovalStatus.WaitingApproval) {
+      if (current === ApprovalStatus.WaitingApproval && manual) {
         setFeedback("Seu cadastro ainda aguarda aprovação.");
       }
     } catch (error: any) {
@@ -81,45 +81,44 @@ export default function PendingApprovalScreen() {
     <View
       style={[
         styles.container,
-        { paddingTop: insets.top + Spacing.xxl, paddingBottom: insets.bottom + Spacing.lg },
+        { paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.lg },
       ]}
     >
-      <Text style={styles.title}>
-        {isRejected
-          ? "Seu cadastro não foi aprovado"
-          : "Vá até uma loja parceira para aprovação do cadastro"}
-      </Text>
+      <View style={styles.content}>
+        <Logo variant="isotipo" width={LogoSizes.isotipoEmpty} />
 
-      <View style={[styles.card, isRejected && styles.cardRejected]}>
-        <MaterialIcons
-          name={isRejected ? "block" : "directions-walk"}
-          size={56}
-          color="#8A8A8A"
-        />
-        <Text style={styles.cardText}>
+        <Title center style={styles.title}>
           {isRejected ? "Cadastro rejeitado" : "Cadastro pendente"}
-          {"\n"}
-          {isRejected
-            ? "Procure uma loja parceira para mais informações"
-            : "Aguardando aprovação"}
+        </Title>
+        <Text style={styles.subtitle}>
+          {isRejected ? "Seu cadastro não foi aprovado" : "Aguardando aprovação"}
         </Text>
-      </View>
 
-      {feedback && <Text style={styles.feedback}>{feedback}</Text>}
+        <View style={[styles.notice, isRejected && styles.noticeRejected]}>
+          <Text style={styles.noticeText}>
+            {isRejected
+              ? "Procure uma loja parceira para mais informações."
+              : "Vá até uma loja parceira para aprovar o seu cadastro."}
+          </Text>
+        </View>
+
+        {feedback && <Text style={styles.feedback}>{feedback}</Text>}
+      </View>
 
       <View style={styles.actions}>
         {hasSession && !isRejected && (
           <Button
             title="Verificar aprovação"
-            variant="dark"
-            onPress={checkStatus}
+            variant="primary"
+            onPress={() => checkStatus(true)}
             loading={isChecking}
           />
         )}
-        <Button
-          title="Voltar para login"
-          variant="outline"
+        <TextLink
+          title="Voltar para o login"
+          color={Colors.textSecondary}
           onPress={handleBackToLogin}
+          style={styles.backLink}
         />
       </View>
     </View>
@@ -132,42 +131,52 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
     paddingHorizontal: Spacing.lg,
   },
-  title: {
-    fontSize: FontSizes.xxl,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
-    textAlign: "center",
-    lineHeight: 34,
-    paddingHorizontal: Spacing.xl,
-    marginBottom: Spacing.xl,
-  },
-  card: {
-    backgroundColor: Colors.warningBg,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingVertical: Spacing.xl + Spacing.sm,
-    paddingHorizontal: Spacing.lg,
+  content: {
+    flex: 1,
     alignItems: "center",
-    gap: Spacing.lg,
+    justifyContent: "center",
   },
-  cardRejected: {
+  title: {
+    marginTop: Spacing.lg,
+    fontSize: FontSizes.xl + 2,
+  },
+  subtitle: {
+    marginTop: Spacing.sm,
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.md,
+    color: Colors.textSecondary,
+    textAlign: "center",
+  },
+  notice: {
+    alignSelf: "stretch",
+    marginTop: Spacing.lg,
+    backgroundColor: Colors.warningBg,
+    borderRadius: BorderRadius.lg,
+    paddingVertical: Spacing.md + 2,
+    paddingHorizontal: Spacing.lg,
+  },
+  noticeRejected: {
     backgroundColor: Colors.errorBg,
   },
-  cardText: {
-    fontSize: FontSizes.xl,
+  noticeText: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.md,
+    lineHeight: 21,
     color: Colors.textPrimary,
     textAlign: "center",
-    lineHeight: 30,
   },
   feedback: {
-    marginTop: Spacing.lg,
-    textAlign: "center",
-    color: Colors.textSecondary,
+    marginTop: Spacing.md,
+    fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
+    color: Colors.textSecondary,
+    textAlign: "center",
   },
   actions: {
-    marginTop: "auto",
     gap: Spacing.md,
+  },
+  backLink: {
+    alignSelf: "center",
+    paddingVertical: Spacing.sm,
   },
 });

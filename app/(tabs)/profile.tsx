@@ -13,22 +13,24 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  AlignLeft,
+  Bell,
   Camera,
-  Droplet,
+  FileText,
   LogOut,
-  Star,
+  Menu,
   User,
 } from "lucide-react-native";
 import * as ImagePicker from "expo-image-picker";
+import Constants from "expo-constants";
 import {
   Colors,
+  Fonts,
   Spacing,
   BorderRadius,
   FontSizes,
-  FontWeights,
+  LogoSizes,
 } from "@/src/constants/Styles";
-import { ScreenHeader } from "@/components/ui";
+import { Button, Card, Logo, Title } from "@/components/ui";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { authStorage } from "@/src/api/authStorage";
@@ -62,6 +64,7 @@ export default function ProfileScreen() {
 
   const vehicleCount = customer?.vehicles?.length ?? 0;
   const mainVehicle = getMainVehicle(customer);
+  const appVersion = Constants.expoConfig?.version ?? "";
   const mainVehicleLabel = mainVehicle
     ? [mainVehicle.model, mainVehicle.year || null].filter(Boolean).join(" ")
     : "";
@@ -142,14 +145,6 @@ export default function ProfileScreen() {
     );
   };
 
-  const handleBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.navigate("/(tabs)/home");
-    }
-  };
-
   const handlePickProfileImage = async () => {
     if (isUploadingPhoto) {
       return;
@@ -197,12 +192,17 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <ScreenHeader
-        title="Perfil"
-        onBack={handleBack}
-        onMenu={() => setShowMenu(true)}
-      />
+    <View style={[styles.container, { paddingTop: insets.top + Spacing.md }]}>
+      <View style={styles.header}>
+        <Title style={styles.title}>Perfil</Title>
+        <TouchableOpacity
+          onPress={() => setShowMenu(true)}
+          hitSlop={12}
+          accessibilityLabel="Menu"
+        >
+          <Menu color={Colors.textSecondary} size={22} strokeWidth={2} />
+        </TouchableOpacity>
+      </View>
 
       <ScrollView
         style={styles.scrollView}
@@ -230,14 +230,14 @@ export default function ProfileScreen() {
                 style={styles.avatarImage}
               />
             ) : (
-              <User color={Colors.ink} size={64} strokeWidth={2} />
+              <User color={Colors.primary} size={36} strokeWidth={2} />
             )}
 
             <View style={styles.cameraBadge}>
               {isUploadingPhoto ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
+                <ActivityIndicator color={Colors.onPrimary} size="small" />
               ) : (
-                <Camera color="#FFFFFF" size={16} strokeWidth={2.5} />
+                <Camera color={Colors.onPrimary} size={12} strokeWidth={2.5} />
               )}
             </View>
           </TouchableOpacity>
@@ -245,61 +245,49 @@ export default function ProfileScreen() {
           <Text style={styles.userName}>{username}</Text>
         </View>
 
-        <View style={styles.statsRow}>
-          <View style={[styles.statCard, styles.statCardTall]}>
-            <View style={styles.statHeader}>
-              <Text style={styles.statLabel}>Veículos{"\n"}cadastrados</Text>
-              <Droplet color={Colors.ink} fill={Colors.ink} size={22} />
-            </View>
-            <Text style={styles.statLabel}>{vehicleCount}</Text>
+        <View style={styles.row}>
+          <Card style={styles.statCard}>
+            <Text style={styles.statLabel}>Veículos</Text>
+            <Text style={styles.statValue}>{vehicleCount}</Text>
             {!!mainVehicleLabel && (
-              <Text style={[styles.statLabel, styles.statFooter]} numberOfLines={2}>
+              <Text style={styles.statFooter} numberOfLines={1}>
                 {mainVehicleLabel}
               </Text>
             )}
-          </View>
-
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>Números de{"\n"}etiquetas</Text>
+          </Card>
+          <Card style={styles.statCard}>
+            <Text style={styles.statLabel}>Etiquetas</Text>
             <Text style={styles.statValue}>{labelCount}</Text>
-          </View>
+          </Card>
         </View>
 
         <Text style={styles.sectionTitle}>Configuração</Text>
 
-        <View style={styles.settingsPanel}>
-          <TouchableOpacity
-            style={styles.settingItem}
-            onPress={handleOpenNotifications}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.settingIcon, styles.settingIconDark]}>
-              <Star color="#FFFFFF" size={18} strokeWidth={2} />
-            </View>
+        <View style={styles.row}>
+          <Card style={styles.settingCard} onPress={handleOpenNotifications}>
+            <Bell color={Colors.primary} size={20} strokeWidth={2} />
             <Text style={styles.settingLabel}>Notificação</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.settingItem}
-            onPress={handleOpenTerms}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.settingIcon, styles.settingIconLight]}>
-              <AlignLeft color={Colors.ink} size={18} strokeWidth={2} />
-            </View>
+          </Card>
+          <Card style={styles.settingCard} onPress={handleOpenTerms}>
+            <FileText color={Colors.primary} size={20} strokeWidth={2} />
             <Text style={styles.settingLabel}>Termos de uso</Text>
-          </TouchableOpacity>
+          </Card>
         </View>
 
         <View style={styles.spacer} />
 
-        <TouchableOpacity
-          style={styles.logoutButton}
+        <View style={styles.footer}>
+          <Logo variant="wordmark" width={LogoSizes.wordmark} />
+          {!!appVersion && (
+            <Text style={styles.version}>Versão {appVersion}</Text>
+          )}
+        </View>
+
+        <Button
+          title="Sair do perfil"
+          variant="outlinePrimary"
           onPress={handleLogoutPress}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.logoutText}>Sair do perfil</Text>
-        </TouchableOpacity>
+        />
       </ScrollView>
 
       {/* Menu (≡) */}
@@ -314,14 +302,14 @@ export default function ProfileScreen() {
           activeOpacity={1}
           onPress={() => setShowMenu(false)}
         >
-          <View style={[styles.menu, { top: insets.top + 56 }]}>
+          <View style={[styles.menu, { top: insets.top + 52 }]}>
             <TouchableOpacity style={styles.menuItem} onPress={handleOpenTerms}>
-              <AlignLeft color={Colors.ink} size={18} />
+              <FileText color={Colors.primary} size={18} />
               <Text style={styles.menuItemText}>Termos de uso</Text>
             </TouchableOpacity>
             <View style={styles.menuDivider} />
             <TouchableOpacity style={styles.menuItem} onPress={handleLogoutPress}>
-              <LogOut color={Colors.ink} size={18} />
+              <LogOut color={Colors.primary} size={18} />
               <Text style={styles.menuItemText}>Sair do perfil</Text>
             </TouchableOpacity>
           </View>
@@ -358,27 +346,24 @@ export default function ProfileScreen() {
               },
             ]}
           >
-            <Text style={styles.modalTitle}>Sair do perfil</Text>
+            <Title center style={styles.modalTitle}>Sair do perfil</Title>
             <Text style={styles.modalDescription}>
-              Tem certeza que deseja sair? Você precisará fazer login novamente.
+              Tem certeza que deseja sair? Você precisará entrar novamente.
             </Text>
 
             <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.modalButtonCancel}
+              <Button
+                title="Cancelar"
+                variant="light"
                 onPress={handleCloseModal}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.modalButtonCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalButtonConfirm}
+                style={styles.modalButton}
+              />
+              <Button
+                title="Sair"
+                variant="primary"
                 onPress={handleConfirmLogout}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.modalButtonConfirmText}>Sair</Text>
-              </TouchableOpacity>
+                style={styles.modalButton}
+              />
             </View>
           </Animated.View>
         </Animated.View>
@@ -387,20 +372,29 @@ export default function ProfileScreen() {
   );
 }
 
-const AVATAR = 150;
+const AVATAR = 84;
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.lg,
+  },
+  title: {
+    fontSize: FontSizes.xl + 2,
+  },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.md,
   },
 
   avatarSection: {
@@ -411,7 +405,7 @@ const styles = StyleSheet.create({
     width: AVATAR,
     height: AVATAR,
     borderRadius: AVATAR / 2,
-    backgroundColor: Colors.avatarBg,
+    backgroundColor: Colors.brandLight,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -422,149 +416,116 @@ const styles = StyleSheet.create({
   },
   cameraBadge: {
     position: "absolute",
-    right: 6,
-    bottom: 6,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.ink,
+    right: 0,
+    bottom: 0,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
     borderColor: Colors.background,
   },
   userName: {
-    marginTop: Spacing.md,
-    fontSize: FontSizes.xxl,
-    fontWeight: FontWeights.bold,
+    marginTop: Spacing.sm + 2,
+    fontFamily: Fonts.subtitle,
+    fontSize: FontSizes.lg,
     color: Colors.textPrimary,
     textAlign: "center",
   },
 
-  statsRow: {
+  row: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.lg,
-    marginTop: Spacing.md,
+    gap: Spacing.sm + 4,
   },
   statCard: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    borderRadius: BorderRadius.xl,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    backgroundColor: Colors.cardBg,
-  },
-  statCardTall: {
-    minHeight: 150,
-  },
-  statHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
+    marginTop: Spacing.md,
+    minHeight: 104,
   },
   statLabel: {
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.bold,
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    color: Colors.textSecondary,
+  },
+  statValue: {
+    marginTop: 2,
+    fontFamily: Fonts.title,
+    fontSize: FontSizes.xxl,
     color: Colors.textPrimary,
   },
   statFooter: {
-    marginTop: Spacing.md,
-  },
-  statValue: {
-    fontSize: 40,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
-    marginLeft: Spacing.md,
+    marginTop: Spacing.xs,
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    color: Colors.textSecondary,
   },
 
   sectionTitle: {
-    marginTop: Spacing.xxl,
-    marginBottom: Spacing.lg,
-    marginLeft: Spacing.md,
-    fontSize: FontSizes.xxl,
-    fontWeight: FontWeights.bold,
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.sm + 4,
+    fontFamily: Fonts.subtitle,
+    fontSize: FontSizes.lg,
     color: Colors.textPrimary,
   },
-  settingsPanel: {
-    flexDirection: "row",
-    gap: Spacing.xl,
-    backgroundColor: Colors.panel,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.xl,
-    marginHorizontal: Spacing.md,
-  },
-  settingItem: {
+  settingCard: {
+    flex: 1,
     alignItems: "center",
     gap: Spacing.sm,
-  },
-  settingIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  settingIconDark: {
-    backgroundColor: Colors.ink,
-  },
-  settingIconLight: {
-    backgroundColor: Colors.cardBg,
+    paddingVertical: Spacing.md + 2,
   },
   settingLabel: {
-    fontSize: FontSizes.xs + 1,
+    fontFamily: Fonts.semibold,
+    fontSize: FontSizes.sm,
     color: Colors.textPrimary,
   },
 
   spacer: {
     flexGrow: 1,
-    minHeight: Spacing.xxl,
+    minHeight: Spacing.xl,
   },
-  logoutButton: {
-    alignSelf: "flex-start",
-    marginLeft: Spacing.md,
-    backgroundColor: Colors.ink,
-    borderRadius: BorderRadius.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
+  footer: {
+    alignItems: "center",
+    marginBottom: Spacing.md,
   },
-  logoutText: {
-    color: "#FFFFFF",
-    fontSize: FontSizes.lg,
-    fontWeight: FontWeights.medium,
+  version: {
+    marginTop: Spacing.xs,
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Colors.textMuted,
   },
 
   // Menu ≡
   menuBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.15)",
+    backgroundColor: "rgba(0, 2, 14, 0.15)",
   },
   menu: {
     position: "absolute",
     right: Spacing.lg,
     minWidth: 200,
-    backgroundColor: Colors.cardBg,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: BorderRadius.sm,
+    borderRadius: BorderRadius.lg,
     paddingVertical: Spacing.xs,
   },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
+    gap: Spacing.sm + 2,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.md - 2,
   },
   menuItemText: {
+    fontFamily: Fonts.semibold,
     fontSize: FontSizes.md,
     color: Colors.textPrimary,
   },
   menuDivider: {
     height: 1,
-    backgroundColor: Colors.borderLight,
+    backgroundColor: Colors.divider,
   },
 
   // Modal de confirmação
@@ -582,22 +543,18 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.overlay,
   },
   modalContent: {
-    backgroundColor: Colors.cardBg,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    backgroundColor: Colors.background,
+    borderRadius: BorderRadius.xl,
     padding: Spacing.lg,
     width: "85%",
     maxWidth: 400,
   },
   modalTitle: {
     fontSize: FontSizes.xl,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
-    textAlign: "center",
     marginBottom: Spacing.sm,
   },
   modalDescription: {
+    fontFamily: Fonts.regular,
     fontSize: FontSizes.md,
     color: Colors.textSecondary,
     textAlign: "center",
@@ -606,31 +563,9 @@ const styles = StyleSheet.create({
   },
   modalButtons: {
     flexDirection: "row",
-    gap: Spacing.md,
+    gap: Spacing.sm + 4,
   },
-  modalButtonCancel: {
+  modalButton: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingVertical: 14,
-    borderRadius: BorderRadius.sm,
-    alignItems: "center",
-  },
-  modalButtonCancelText: {
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.medium,
-    color: Colors.ink,
-  },
-  modalButtonConfirm: {
-    flex: 1,
-    backgroundColor: Colors.ink,
-    paddingVertical: 14,
-    borderRadius: BorderRadius.sm,
-    alignItems: "center",
-  },
-  modalButtonConfirmText: {
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.medium,
-    color: "#FFFFFF",
   },
 });

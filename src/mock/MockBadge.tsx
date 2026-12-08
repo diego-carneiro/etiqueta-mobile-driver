@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MOCK_MODE } from "./config";
+import { Colors, Fonts } from "../constants/Styles";
 
 /** Selo fixo para deixar claro, no APK, que os dados são simulados. */
 export function MockBadge() {
@@ -38,12 +39,13 @@ const styles = StyleSheet.create({
   text: {
     color: "#FFFFFF",
     fontSize: 10,
-    fontWeight: "700",
+    fontFamily: Fonts.bold,
     letterSpacing: 0.5,
   },
   hint: {
     fontSize: 12,
-    color: "#8E8E8E",
+    fontFamily: Fonts.regular,
+    color: Colors.textMuted,
     textAlign: "center",
     lineHeight: 17,
   },

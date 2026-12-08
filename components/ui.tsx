@@ -1,97 +1,105 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
+  Image,
+  Pressable,
   StyleProp,
   StyleSheet,
   Text,
   TextInput,
   TextInputProps,
-  TextStyle,
   TouchableOpacity,
   View,
   ViewStyle,
 } from "react-native";
-import { ArrowLeft, ArrowRight, ChevronLeft, Menu } from "lucide-react-native";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react-native";
 import {
+  ATTENTION_DAYS,
   BorderRadius,
   Colors,
+  Fonts,
   FontSizes,
-  FontWeights,
+  LogoSizes,
   Spacing,
 } from "@/src/constants/Styles";
 
-/** Caixa com contorno fino (placa, modelo, linhas de lista). */
-export function OutlinedBox({
+/* ------------------------------------------------------------------ */
+/* Logos (kit de logos · prancha 3)                                    */
+/* ------------------------------------------------------------------ */
+
+const LOGOS = {
+  isotipo: { src: require("@/assets/images/brand/ed-isotipo-azul.png"), ratio: 384 / 238 },
+  vertical: { src: require("@/assets/images/brand/ed-logo-vertical-azul.png"), ratio: 480 / 257 },
+  verticalLight: { src: require("@/assets/images/brand/ed-logo-vertical-claro.png"), ratio: 480 / 257 },
+  horizontalLight: { src: require("@/assets/images/brand/ed-logo-horizontal-claro.png"), ratio: 660 / 128 },
+  wordmark: { src: require("@/assets/images/brand/ed-wordmark-azul.png"), ratio: 480 / 118 },
+};
+
+export function Logo({
+  variant,
+  width,
+  style,
+}: {
+  variant: keyof typeof LOGOS;
+  width?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const logo = LOGOS[variant];
+  const w =
+    width ??
+    (variant === "isotipo"
+      ? LogoSizes.isotipoHeader
+      : variant === "horizontalLight"
+        ? LogoSizes.horizontal
+        : variant === "wordmark"
+          ? LogoSizes.wordmark
+          : LogoSizes.vertical);
+  return (
+    <View style={style}>
+      <Image
+        source={logo.src}
+        style={{ width: w, height: w / logo.ratio }}
+        resizeMode="contain"
+        accessibilityLabel="Etiqueta Digital"
+      />
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Tipografia                                                          */
+/* ------------------------------------------------------------------ */
+
+export function Title({
   children,
   style,
-  textStyle,
+  center,
 }: {
   children: React.ReactNode;
-  style?: StyleProp<ViewStyle>;
-  textStyle?: StyleProp<TextStyle>;
+  style?: StyleProp<any>;
+  center?: boolean;
 }) {
   return (
-    <View style={[styles.outlinedBox, style]}>
-      {typeof children === "string" || typeof children === "number" ? (
-        <Text style={[styles.outlinedBoxText, textStyle]} numberOfLines={1}>
-          {children}
-        </Text>
-      ) : (
-        children
-      )}
-    </View>
+    <Text style={[styles.title, center && { textAlign: "center" }, style]}>
+      {children}
+    </Text>
   );
 }
 
-/** Pílula escura com a especificação do óleo (marca, viscosidade...). */
-export function DarkBadge({
-  label,
-  large,
-}: {
-  label: string;
-  large?: boolean;
-}) {
-  return (
-    <View style={[styles.badge, large && styles.badgeLarge]}>
-      <Text style={[styles.badgeText, large && styles.badgeTextLarge]}>
-        {label}
-      </Text>
-    </View>
-  );
-}
+/* ------------------------------------------------------------------ */
+/* Botões                                                              */
+/* ------------------------------------------------------------------ */
 
-export function BadgeRow({
-  labels,
-  large,
-  style,
-}: {
-  labels: (string | null | undefined)[];
-  large?: boolean;
-  style?: StyleProp<ViewStyle>;
-}) {
-  const visible = labels.filter((l): l is string => !!l && !!l.trim());
-  if (visible.length === 0) {
-    return null;
-  }
-  return (
-    <View style={[styles.badgeRow, style]}>
-      {visible.map((label, index) => (
-        <DarkBadge key={`${label}-${index}`} label={label} large={large} />
-      ))}
-    </View>
-  );
-}
+type ButtonVariant = "primary" | "dark" | "light" | "outlinePrimary";
 
-type ButtonVariant = "green" | "dark" | "blue" | "outline";
-
-/** Botão retangular de largura total (Salvar, Avançar, Histórico...). */
 export function Button({
   title,
   onPress,
-  variant = "dark",
+  variant = "primary",
   loading,
   disabled,
   style,
+  icon,
 }: {
   title: string;
   onPress?: () => void;
@@ -99,16 +107,23 @@ export function Button({
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  icon?: React.ReactNode;
 }) {
-  const isOutline = variant === "outline";
+  const textColor =
+    variant === "primary" || variant === "dark"
+      ? Colors.onPrimary
+      : variant === "outlinePrimary"
+        ? Colors.primary
+        : Colors.ink;
+
   return (
     <TouchableOpacity
       style={[
         styles.button,
-        variant === "green" && { backgroundColor: Colors.success },
-        variant === "dark" && { backgroundColor: Colors.ink },
-        variant === "blue" && { backgroundColor: Colors.accentBlue },
-        isOutline && styles.buttonOutline,
+        variant === "primary" && styles.buttonPrimary,
+        variant === "dark" && styles.buttonDark,
+        variant === "light" && styles.buttonLight,
+        variant === "outlinePrimary" && styles.buttonOutlinePrimary,
         (disabled || loading) && styles.buttonDisabled,
         style,
       ]}
@@ -117,66 +132,272 @@ export function Button({
       activeOpacity={0.8}
     >
       {loading ? (
-        <ActivityIndicator color={isOutline ? Colors.ink : "#FFFFFF"} />
+        <ActivityIndicator color={textColor} />
       ) : (
-        <Text style={[styles.buttonText, isOutline && styles.buttonTextOutline]}>
-          {title}
-        </Text>
+        <View style={styles.buttonContent}>
+          {icon}
+          <Text style={[styles.buttonText, { color: textColor }]}>{title}</Text>
+        </View>
       )}
     </TouchableOpacity>
   );
 }
 
-/** Campo de texto com contorno, no padrão das telas de cadastro. */
+/** Link de texto (ex.: "Pular", "Esqueceu a senha?"). */
+export function TextLink({
+  title,
+  onPress,
+  color = Colors.primary,
+  style,
+  disabled,
+}: {
+  title: string;
+  onPress?: () => void;
+  color?: string;
+  style?: StyleProp<ViewStyle>;
+  disabled?: boolean;
+}) {
+  return (
+    <TouchableOpacity onPress={onPress} hitSlop={12} style={style} disabled={disabled}>
+      <Text style={[styles.textLink, { color }]}>{title}</Text>
+    </TouchableOpacity>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Campos                                                              */
+/* ------------------------------------------------------------------ */
+
 export const Field = React.forwardRef<TextInput, TextInputProps>(
-  function Field({ style, ...props }, ref) {
+  function Field({ style, onFocus, onBlur, ...props }, ref) {
+    const [focused, setFocused] = useState(false);
     return (
       <TextInput
         ref={ref}
-        placeholderTextColor={Colors.textSecondary}
-        style={[styles.field, style]}
+        placeholderTextColor={Colors.placeholder}
+        style={[styles.field, focused && styles.fieldFocused, style]}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
         {...props}
       />
     );
   },
 );
 
-/** Cabeçalho "‹  Título  ≡" (tela de Perfil). */
-export function ScreenHeader({
-  title,
-  onBack,
-  onMenu,
+export function Checkbox({
+  checked,
+  onToggle,
+  label,
+  disabled,
 }: {
-  title: string;
-  onBack?: () => void;
-  onMenu?: () => void;
+  checked: boolean;
+  onToggle: () => void;
+  label: string;
+  disabled?: boolean;
 }) {
   return (
-    <View style={styles.header}>
-      <TouchableOpacity
-        style={styles.headerSide}
-        onPress={onBack}
-        disabled={!onBack}
-        hitSlop={12}
-        accessibilityLabel="Voltar"
-      >
-        {onBack && <ChevronLeft color={Colors.ink} size={28} strokeWidth={2.5} />}
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <TouchableOpacity
-        style={[styles.headerSide, { alignItems: "flex-end" }]}
-        onPress={onMenu}
-        disabled={!onMenu}
-        hitSlop={12}
-        accessibilityLabel="Menu"
-      >
-        {onMenu && <Menu color={Colors.ink} size={28} strokeWidth={2.5} />}
-      </TouchableOpacity>
+    <Pressable
+      style={styles.checkboxRow}
+      onPress={onToggle}
+      disabled={disabled}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      hitSlop={8}
+    >
+      <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
+        {checked && <Check color={Colors.onPrimary} size={14} strokeWidth={3} />}
+      </View>
+      <Text style={styles.checkboxLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Chips e pílulas                                                     */
+/* ------------------------------------------------------------------ */
+
+/** Chip azul-claro (placa, modelo). */
+export function Chip({ label }: { label: string }) {
+  return (
+    <View style={styles.chip}>
+      <Text style={styles.chipText}>{label}</Text>
     </View>
   );
 }
 
-/** Rodapé "⇦ Voltar        Avançar →" das etapas de cadastro. */
+/** Pílula preta com a especificação do óleo (Mobil, 5W30, Sintético). */
+export function Pill({ label }: { label: string }) {
+  return (
+    <View style={styles.pill}>
+      <Text style={styles.pillText}>{label}</Text>
+    </View>
+  );
+}
+
+export function PillRow({
+  labels,
+  style,
+}: {
+  labels: (string | null | undefined)[];
+  style?: StyleProp<ViewStyle>;
+}) {
+  const visible = labels.filter((l): l is string => !!l && !!l.trim());
+  if (visible.length === 0) return null;
+  return (
+    <View style={[styles.pillRow, style]}>
+      {visible.map((label, i) => (
+        <Pill key={`${label}-${i}`} label={label} />
+      ))}
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Card                                                                */
+/* ------------------------------------------------------------------ */
+
+export function Card({
+  children,
+  style,
+  onPress,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  onPress?: () => void;
+}) {
+  if (onPress) {
+    return (
+      <TouchableOpacity style={[styles.card, style]} onPress={onPress} activeOpacity={0.7}>
+        {children}
+      </TouchableOpacity>
+    );
+  }
+  return <View style={[styles.card, style]}>{children}</View>;
+}
+
+/* ------------------------------------------------------------------ */
+/* Anel de status do painel (prancha 3)                                */
+/* ------------------------------------------------------------------ */
+
+export type RingStatus = "pending" | "attention" | "expired" | "ok" | "none";
+
+export function getRingStatus(
+  days: number | null,
+  vehiclePending: boolean,
+): RingStatus {
+  if (vehiclePending) return "pending";
+  if (days === null) return "none";
+  if (days < 0) return "expired";
+  if (days <= ATTENTION_DAYS) return "attention";
+  return "ok";
+}
+
+const RING_COLORS: Record<RingStatus, { ring: string; text: string }> = {
+  pending: { ring: Colors.statusPending, text: Colors.statusPending },
+  attention: { ring: Colors.statusAttention, text: Colors.statusAttention },
+  expired: { ring: Colors.statusExpired, text: Colors.statusExpired },
+  ok: { ring: Colors.statusOk, text: Colors.statusOkText },
+  none: { ring: Colors.statusNone, text: Colors.statusNone },
+};
+
+export function StatusRing({
+  status,
+  days,
+  size = 220,
+}: {
+  status: RingStatus;
+  days: number | null;
+  size?: number;
+}) {
+  const { ring, text } = RING_COLORS[status];
+  const abs = days === null ? 0 : Math.abs(days);
+  const unit = abs === 1 ? "DIA" : "DIAS";
+
+  let tag = "AVISO";
+  let value = `${abs} ${unit}`;
+  let caption = "para a próxima\nmanutenção";
+
+  switch (status) {
+    case "pending":
+      tag = "STATUS";
+      value = "PENDENTE";
+      caption = "veículo aguardando\naprovação";
+      break;
+    case "expired":
+      value = "VENCIDO";
+      caption = abs === 1 ? "prazo da troca\npassou há 1 dia" : `prazo da troca\npassou há ${abs} dias`;
+      break;
+    case "attention":
+      if (abs === 0) {
+        value = "HOJE";
+        caption = "dia da próxima\nmanutenção";
+      }
+      break;
+    case "ok":
+      tag = "EM DIA";
+      break;
+    case "none":
+      tag = "STATUS";
+      value = "—";
+      caption = "nenhuma troca\nregistrada";
+      break;
+  }
+
+  const inner = size - 14;
+  // Tamanho do número/palavra central conforme o comprimento, para caber no anel.
+  const valueSize = value.length <= 6 ? 38 : value.length <= 8 ? 30 : 26;
+  return (
+    <View
+      style={[
+        styles.ringOuter,
+        { width: size, height: size, borderRadius: size / 2, borderColor: ring },
+      ]}
+    >
+      <View
+        style={[
+          styles.ringInner,
+          { width: inner, height: inner, borderRadius: inner / 2, borderColor: ring },
+        ]}
+      >
+        <Text style={styles.ringTag}>{tag}</Text>
+        <Text
+          style={[styles.ringValue, { color: text, fontSize: valueSize }]}
+          numberOfLines={1}
+        >
+          {value}
+        </Text>
+        <Text style={styles.ringCaption}>{caption}</Text>
+      </View>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Cadastro: progresso segmentado e rodapé                              */
+/* ------------------------------------------------------------------ */
+
+export function StepProgress({ step, total }: { step: number; total: number }) {
+  return (
+    <View style={styles.progressRow}>
+      {Array.from({ length: total }, (_, i) => (
+        <View
+          key={i}
+          style={[
+            styles.progressSegment,
+            { backgroundColor: i < step ? Colors.primary : Colors.track },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
 export function StepNav({
   onBack,
   onNext,
@@ -196,8 +417,8 @@ export function StepNav({
         disabled={loading}
         hitSlop={12}
       >
-        <ArrowLeft color={Colors.ink} size={20} strokeWidth={1.5} />
-        <Text style={styles.stepNavText}>Voltar</Text>
+        <ArrowLeft color={Colors.ink} size={18} strokeWidth={2.5} />
+        <Text style={[styles.stepNavText, { color: Colors.ink }]}>Voltar</Text>
       </TouchableOpacity>
       <TouchableOpacity
         style={styles.stepNavButton}
@@ -206,11 +427,13 @@ export function StepNav({
         hitSlop={12}
       >
         {loading ? (
-          <ActivityIndicator color={Colors.ink} />
+          <ActivityIndicator color={Colors.primary} />
         ) : (
           <>
-            <Text style={styles.stepNavText}>{nextLabel}</Text>
-            <ArrowRight color={Colors.ink} size={22} strokeWidth={2.5} />
+            <Text style={[styles.stepNavText, { color: Colors.primary }]}>
+              {nextLabel}
+            </Text>
+            <ArrowRight color={Colors.primary} size={18} strokeWidth={2.5} />
           </>
         )}
       </TouchableOpacity>
@@ -218,155 +441,181 @@ export function StepNav({
   );
 }
 
-/** Barra de progresso fina com marcador (topo das telas de cadastro). */
-export function StepProgress({ step, total }: { step: number; total: number }) {
-  const percent = (step / (total + 1)) * 100;
-  return (
-    <View style={styles.progressTrack}>
-      <View style={[styles.progressFill, { width: `${percent}%` }]} />
-      <View style={[styles.progressThumb, { left: `${percent}%` }]} />
-    </View>
-  );
-}
+/* ------------------------------------------------------------------ */
 
 const styles = StyleSheet.create({
-  outlinedBox: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.cardBg,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    justifyContent: "center",
-  },
-  outlinedBoxText: {
-    fontSize: FontSizes.md,
-    color: Colors.textSecondary,
+  title: {
+    fontFamily: Fonts.title,
+    fontSize: FontSizes.xxl,
+    color: Colors.textPrimary,
   },
 
-  badgeRow: {
+  button: {
+    minHeight: 52,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  buttonPrimary: { backgroundColor: Colors.primary },
+  buttonDark: { backgroundColor: Colors.ink },
+  buttonLight: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  buttonOutlinePrimary: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
+  },
+  buttonDisabled: { opacity: 0.55 },
+  buttonContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  buttonText: {
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.md,
+  },
+  textLink: {
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.md,
+  },
+
+  field: {
+    minHeight: 52,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 14,
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.md,
+    color: Colors.textPrimary,
+  },
+  fieldFocused: {
+    borderColor: Colors.primary,
+  },
+
+  checkboxRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm + 2,
+    alignSelf: "flex-start",
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkboxChecked: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  checkboxLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.md,
+    color: Colors.textPrimary,
+  },
+
+  chip: {
+    backgroundColor: Colors.brandLight,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md - 4,
+    paddingVertical: 6,
+  },
+  chipText: {
+    fontFamily: Fonts.subtitle,
+    fontSize: FontSizes.md,
+    color: Colors.primary,
+  },
+  pill: {
+    backgroundColor: Colors.ink,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md - 4,
+    paddingVertical: 6,
+  },
+  pillText: {
+    fontFamily: Fonts.subtitle,
+    fontSize: FontSizes.md,
+    color: Colors.onPrimary,
+  },
+  pillRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "center",
     gap: Spacing.sm,
   },
-  badge: {
-    backgroundColor: Colors.badgeDark,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    minWidth: 56,
-    alignItems: "center",
-  },
-  badgeLarge: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-  },
-  badgeText: {
-    color: "#FFFFFF",
-    fontSize: FontSizes.lg,
-    fontWeight: FontWeights.medium,
-  },
-  badgeTextLarge: {
-    fontSize: 28,
-  },
 
-  button: {
-    borderRadius: BorderRadius.sm,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 54,
-  },
-  buttonOutline: {
-    backgroundColor: Colors.cardBg,
+  card: {
+    backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    color: "#FFFFFF",
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.medium,
-  },
-  buttonTextOutline: {
-    color: Colors.ink,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
   },
 
-  field: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.cardBg,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-    fontSize: FontSizes.md,
-    color: Colors.textPrimary,
-  },
-
-  header: {
-    flexDirection: "row",
+  ringOuter: {
+    borderWidth: 1.5,
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-  },
-  headerSide: {
-    width: 44,
-    height: 44,
     justifyContent: "center",
   },
-  headerTitle: {
-    flex: 1,
+  ringInner: {
+    borderWidth: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: Spacing.sm,
+  },
+  ringTag: {
+    fontFamily: Fonts.semibold,
+    fontSize: FontSizes.xs,
+    letterSpacing: 2,
+    color: Colors.textSecondary,
+  },
+  ringValue: {
+    fontFamily: Fonts.title,
+    fontSize: FontSizes.huge,
+    marginVertical: 2,
+  },
+  ringCaption: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Colors.textSecondary,
     textAlign: "center",
-    fontSize: FontSizes.xl,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
+    lineHeight: 17,
+  },
+
+  progressRow: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  progressSegment: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
   },
 
   stepNav: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
   },
   stepNavButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
+    gap: 6,
     minHeight: 44,
   },
   stepNavText: {
+    fontFamily: Fonts.bold,
     fontSize: FontSizes.lg,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
-  },
-
-  progressTrack: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: Colors.track,
-    marginHorizontal: Spacing.lg,
-    justifyContent: "center",
-  },
-  progressFill: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    borderRadius: 2,
-    backgroundColor: Colors.textLight,
-  },
-  progressThumb: {
-    position: "absolute",
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    marginLeft: -8,
-    backgroundColor: Colors.track,
   },
 });
