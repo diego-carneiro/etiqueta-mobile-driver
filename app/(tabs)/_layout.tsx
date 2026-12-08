@@ -44,6 +44,9 @@ export default function TabLayout() {
         name="history"
         options={{
           title: "Histórico",
+          // A Home abre a Etiqueta dentro desta pilha; sem isto, ao sair da
+          // aba ela ficava presa na Etiqueta e a lista não aparecia mais.
+          popToTopOnBlur: true,
           tabBarIcon: ({ color, focused }) => (
             <Calendar color={color} size={24} strokeWidth={focused ? 2.4 : 1.8} />
           ),

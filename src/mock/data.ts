@@ -8,22 +8,32 @@ import { ApprovalStatus } from "../api/types/enums";
  *  - contém "pendente"   → cadastro aguardando aprovação (aprova na 2ª verificação)
  *  - contém "rejeitado"  → login recusado com 400 (cliente rejeitado)
  *  - contém "semveiculo" → aprovado, mas sem veículos (estado vazio)
- *  - contém "atrasado"   → aprovado, com manutenção atrasada na Home
- *  - qualquer outro      → motorista aprovado com 2 veículos e histórico
+ *  - contém "atrasado"   → anel VENCIDO (troca 15 dias atrasada)
+ *  - contém "emdia"      → anel EM DIA (próxima troca em 60 dias)
+ *  - contém "veiculopendente" → anel PENDENTE (veículo aguardando aprovação)
+ *  - contém "semetiqueta" → anel "—" (veículo sem nenhuma troca registrada)
+ *  - qualquer outro      → anel ATENÇÃO (4 dias), 2 veículos e histórico
  */
 export type MockScenario =
   | "approved"
   | "pending"
   | "rejected"
   | "noVehicle"
-  | "overdue";
+  | "overdue"
+  | "upToDate"
+  | "vehiclePending"
+  | "noLabel";
 
 export const resolveScenario = (email: string): MockScenario => {
   const value = email.toLowerCase();
+  // "veiculopendente" antes de "pendente", que também casaria.
+  if (value.includes("veiculopendente")) return "vehiclePending";
   if (value.includes("pendente")) return "pending";
   if (value.includes("rejeitado")) return "rejected";
   if (value.includes("semveiculo")) return "noVehicle";
   if (value.includes("atrasado")) return "overdue";
+  if (value.includes("emdia")) return "upToDate";
+  if (value.includes("semetiqueta")) return "noLabel";
   return "approved";
 };
 
@@ -241,7 +251,7 @@ export const buildCustomer = (scenario: MockScenario): Customer => {
   // Etiqueta mais recente: tem os 8 itens, define o contador da Home (óleo
   // motor = item mais próximo: 4 dias, como no protótipo) e a tela de detalhes.
   const overdue = scenario === "overdue";
-  const soonest = overdue ? -15 : 4;
+  const soonest = overdue ? -15 : scenario === "upToDate" ? 60 : 4;
   main.labels = [
     buildLabel(main, 176, 58000, "Auto Center Mock", "João Silva", ALL_ITEMS, {
       oleoMotor: soonest,
@@ -268,6 +278,18 @@ export const buildCustomer = (scenario: MockScenario): Customer => {
   ];
   withEvaluation(main);
   withEvaluation(second);
+
+  if (scenario === "vehiclePending" || scenario === "noLabel") {
+    main.labels = [];
+    main.lastEvaluationDate = null;
+    main.lastEvaluationMileage = null;
+  }
+  if (scenario === "vehiclePending") {
+    main.approvalStatus = ApprovalStatus.WaitingApproval;
+    main.approvalStatusDescription = "WaitingApproval";
+    main.approvedByEmployeeId = null;
+    main.approvalDate = null;
+  }
 
   const status =
     scenario === "pending" ? ApprovalStatus.WaitingApproval : ApprovalStatus.Approved;

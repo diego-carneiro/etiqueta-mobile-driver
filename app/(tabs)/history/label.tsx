@@ -41,7 +41,10 @@ const MAINTENANCE_SLOTS = [
 export default function LabelScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { labelId } = useLocalSearchParams<{ labelId?: string }>();
+  const { labelId, from } = useLocalSearchParams<{
+    labelId?: string;
+    from?: string;
+  }>();
   const { data: customer, isLoading } = useCurrentCustomer();
 
   const vehicles = customer?.vehicles ?? [];
@@ -55,7 +58,8 @@ export default function LabelScreen() {
   const isCurrent = !!label && label.id === latest?.id;
 
   const goBack = () => {
-    if (router.canGoBack()) router.back();
+    if (from === "home") router.navigate("/(tabs)/home");
+    else if (router.canGoBack()) router.back();
     else router.replace("/(tabs)/history");
   };
 

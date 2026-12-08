@@ -62,10 +62,16 @@ export default function HomeScreen() {
 
   const openCurrentLabel = () => {
     if (!latestLabel) return;
-    router.push({
-      pathname: "/(tabs)/history/label",
-      params: { labelId: latestLabel.id },
-    });
+    // withAnchor: coloca a lista do Histórico por baixo da Etiqueta, para a
+    // aba Histórico não ficar presa na Etiqueta. `from` faz o "voltar" da
+    // Etiqueta retornar à Home, de onde o usuário veio.
+    router.push(
+      {
+        pathname: "/(tabs)/history/label",
+        params: { labelId: latestLabel.id, from: "home" },
+      },
+      { withAnchor: true },
+    );
   };
 
   return (
