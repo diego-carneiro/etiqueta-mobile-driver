@@ -1,68 +1,69 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  Colors,
-  Fonts,
-  Spacing,
-  BorderRadius,
-  FontSizes,
-  LogoSizes,
-} from "@/src/constants/Styles";
-import { Button, Logo, TextLink, Title } from "@/components/ui";
-import { useRouter } from "expo-router";
+import Svg, { Circle, Path } from "react-native-svg";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { Colors, Fonts } from "@/src/constants/Styles";
+import { Button, Card, Logo, Placa, ScreenTitle, SectionLabel } from "@/components/ui";
 import { authStorage } from "@/src/api/authStorage";
-import { getCurrentCustomer } from "@/src/api/services/customerService";
+import {
+  getCurrentCustomer,
+  type Customer,
+} from "@/src/api/services/customerService";
 import { ApprovalStatus, parseApprovalStatus } from "@/src/api/types/enums";
 import { getApiErrorMessage } from "@/src/api/errors";
+import { getMainVehicle, getVehicleName } from "@/src/utils/vehicleMaintenance";
+
+const STEPS = [
+  "Escolha uma loja parceira perto de você.",
+  "Na loja, informe a placa do carro.",
+  "A loja confere seus dados e aprova na hora.",
+];
 
 export default function PendingApprovalScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  // Vindos do cadastro, quando ainda não há sessão.
+  const params = useLocalSearchParams<{ plate?: string; car?: string; name?: string }>();
   const [hasSession, setHasSession] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
   const [status, setStatus] = useState<ApprovalStatus | null>(null);
+  const [customer, setCustomer] = useState<Customer | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const checkStatus = useCallback(async (manual = false) => {
-    const token = await authStorage.getToken();
-    setHasSession(!!token);
-    if (!token) {
-      return;
-    }
+  const checkStatus = useCallback(
+    async (manual = false) => {
+      const token = await authStorage.getToken();
+      setHasSession(!!token);
+      if (!token) return;
 
-    setIsChecking(true);
-    setFeedback(null);
-    try {
-      const customer = await getCurrentCustomer();
-      const current = parseApprovalStatus(
-        customer.approvalStatus,
-        customer.approvalStatusDescription,
-      );
-      setStatus(current);
-      await authStorage.setApproval(
-        customer.approvalStatus,
-        customer.approvalStatusDescription,
-      );
+      setIsChecking(true);
+      setFeedback(null);
+      try {
+        const data = await getCurrentCustomer();
+        setCustomer(data);
+        const current = parseApprovalStatus(data.approvalStatus, data.approvalStatusDescription);
+        setStatus(current);
+        await authStorage.setApproval(data.approvalStatus, data.approvalStatusDescription);
 
-      if (current === ApprovalStatus.Approved) {
-        queryClient.setQueryData(["customerMe"], customer);
-        router.replace("/(tabs)/home");
-        return;
+        if (current === ApprovalStatus.Approved) {
+          queryClient.setQueryData(["customerMe"], data);
+          router.replace("/(tabs)/home");
+          return;
+        }
+        if (current === ApprovalStatus.WaitingApproval && manual) {
+          setFeedback("Seu cadastro ainda aguarda aprovação.");
+        }
+      } catch (error: any) {
+        setFeedback(getApiErrorMessage(error, "Não foi possível verificar o status agora."));
+      } finally {
+        setIsChecking(false);
       }
-
-      if (current === ApprovalStatus.WaitingApproval && manual) {
-        setFeedback("Seu cadastro ainda aguarda aprovação.");
-      }
-    } catch (error: any) {
-      setFeedback(
-        getApiErrorMessage(error, "Não foi possível verificar o status agora."),
-      );
-    } finally {
-      setIsChecking(false);
-    }
-  }, [queryClient, router]);
+    },
+    [queryClient, router],
+  );
 
   useEffect(() => {
     checkStatus();
@@ -75,52 +76,85 @@ export default function PendingApprovalScreen() {
   };
 
   const isRejected = status === ApprovalStatus.Rejected;
-  const insets = useSafeAreaInsets();
+  const vehicle = getMainVehicle(customer);
+  const plate = vehicle?.licensePlate ?? params.plate ?? "";
+  const carLine = [
+    vehicle
+      ? [getVehicleName(vehicle), vehicle.year || null].filter(Boolean).join(" ")
+      : params.car,
+    customer?.name ?? params.name,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <View
-      style={[
-        styles.container,
-        { paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.lg },
-      ]}
-    >
-      <View style={styles.content}>
-        <Logo variant="isotipo" width={LogoSizes.isotipoEmpty} />
+    <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Logo width={150} />
 
-        <Title center style={styles.title}>
-          {isRejected ? "Cadastro rejeitado" : "Cadastro pendente"}
-        </Title>
-        <Text style={styles.subtitle}>
-          {isRejected ? "Seu cadastro não foi aprovado" : "Aguardando aprovação"}
-        </Text>
-
-        <View style={[styles.notice, isRejected && styles.noticeRejected]}>
-          <Text style={styles.noticeText}>
+        <View style={{ gap: 10 }}>
+          <View style={styles.badge}>
+            <Svg width={14} height={14} viewBox="0 0 24 24">
+              <Circle cx={12} cy={12} r={9} fill="none" stroke={Colors.onInk} strokeWidth={2.4} />
+              <Path d="M12 7v5l3 2" fill="none" stroke={Colors.onInk} strokeWidth={2.4} strokeLinecap="round" />
+            </Svg>
+            <Text style={styles.badgeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              {isRejected ? "CADASTRO NÃO APROVADO" : "CADASTRO PENDENTE · AGUARDANDO APROVAÇÃO"}
+            </Text>
+          </View>
+          <ScreenTitle>{isRejected ? "Cadastro não aprovado" : "Falta só um passo"}</ScreenTitle>
+          <Text style={styles.lead}>
             {isRejected
-              ? "Procure uma loja parceira para mais informações."
-              : "Vá até uma loja parceira para aprovar o seu cadastro."}
+              ? "Procure uma loja parceira para saber mais sobre o seu cadastro."
+              : "Vá até uma loja parceira com o carro. A loja busca sua placa e aprova seu cadastro na hora."}
           </Text>
         </View>
 
-        {feedback && <Text style={styles.feedback}>{feedback}</Text>}
-      </View>
-
-      <View style={styles.actions}>
-        {hasSession && !isRejected && (
-          <Button
-            title="Verificar aprovação"
-            variant="primary"
-            onPress={() => checkStatus(true)}
-            loading={isChecking}
-          />
+        {!!plate && (
+          <Card radius={24} style={styles.carCard}>
+            <SectionLabel>INFORME NA LOJA</SectionLabel>
+            <Placa placa={plate} />
+            {!!carLine && <Text style={styles.carLine}>{carLine}</Text>}
+          </Card>
         )}
-        <TextLink
-          title="Voltar para o login"
-          color={Colors.textSecondary}
-          onPress={handleBackToLogin}
-          style={styles.backLink}
-        />
-      </View>
+
+        {!isRejected && (
+          <View style={styles.steps}>
+            {STEPS.map((text, index) => (
+              <View key={text} style={styles.step}>
+                <View style={styles.stepNumber}>
+                  <Text style={styles.stepNumberText}>{index + 1}</Text>
+                </View>
+                <Text style={styles.stepText}>{text}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {!!feedback && <Text style={styles.feedback}>{feedback}</Text>}
+
+        <View style={styles.actions}>
+          {hasSession && !isRejected && (
+            <Button
+              title="Verificar aprovação"
+              onPress={() => checkStatus(true)}
+              loading={isChecking}
+            />
+          )}
+          <Button
+            title="Voltar para login"
+            variant="outline"
+            height={52}
+            onPress={handleBackToLogin}
+          />
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -129,54 +163,83 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
-    paddingHorizontal: Spacing.lg,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    gap: 16,
+  },
+  badge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: Colors.ink,
+    maxWidth: "100%",
   },
-  title: {
-    marginTop: Spacing.lg,
-    fontSize: FontSizes.xl + 2,
+  badgeText: {
+    flexShrink: 1,
+    fontFamily: Fonts.subtitle,
+    fontSize: 12,
+    letterSpacing: 1.92,
+    color: Colors.onInk,
   },
-  subtitle: {
-    marginTop: Spacing.sm,
+  lead: {
     fontFamily: Fonts.regular,
-    fontSize: FontSizes.md,
+    fontSize: 16,
+    lineHeight: 25,
+    color: Colors.textSecondary,
+  },
+  carCard: {
+    padding: 20,
+    alignItems: "center",
+    gap: 12,
+  },
+  carLine: {
+    fontFamily: Fonts.regular,
+    fontSize: 14,
     color: Colors.textSecondary,
     textAlign: "center",
   },
-  notice: {
-    alignSelf: "stretch",
-    marginTop: Spacing.lg,
-    backgroundColor: Colors.warningBg,
-    borderRadius: BorderRadius.lg,
-    paddingVertical: Spacing.md + 2,
-    paddingHorizontal: Spacing.lg,
+  steps: {
+    gap: 8,
   },
-  noticeRejected: {
-    backgroundColor: Colors.errorBg,
+  step: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
   },
-  noticeText: {
+  stepNumber: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepNumberText: {
+    fontFamily: Fonts.title,
+    fontSize: 14,
+    color: Colors.primary,
+  },
+  stepText: {
+    flex: 1,
     fontFamily: Fonts.regular,
-    fontSize: FontSizes.md,
-    lineHeight: 21,
-    color: Colors.textPrimary,
-    textAlign: "center",
+    fontSize: 15,
+    color: Colors.ink,
   },
   feedback: {
-    marginTop: Spacing.md,
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
+    fontFamily: Fonts.semibold,
+    fontSize: 14,
     color: Colors.textSecondary,
     textAlign: "center",
   },
   actions: {
-    gap: Spacing.md,
-  },
-  backLink: {
-    alignSelf: "center",
-    paddingVertical: Spacing.sm,
+    marginTop: "auto",
+    gap: 10,
   },
 });

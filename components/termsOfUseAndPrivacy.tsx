@@ -4,12 +4,11 @@ import {
   Text,
   View,
   ScrollView,
-  TouchableOpacity,
   StatusBar,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ChevronLeft } from "lucide-react-native";
-import { BorderRadius, Colors, Fonts } from "@/src/constants/Styles";
+import { Colors, Fonts } from "@/src/constants/Styles";
+import { BackButton, ScreenTitle } from "@/components/ui";
 
 interface TermsOfUseAndPrivacyProps {
   onBack: () => void;
@@ -23,16 +22,10 @@ export default function TermsOfUseAndPrivacy({
       <StatusBar barStyle="dark-content" backgroundColor={Colors.background} />
 
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={onBack}
-          style={styles.backButton}
-          activeOpacity={0.7}
-          accessibilityLabel="Voltar para a tela anterior"
-        >
-          <ChevronLeft color={Colors.ink} size={26} strokeWidth={2.5} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Avisos Legais</Text>
-        <View style={styles.headerRightSpacer} />
+        <BackButton onPress={onBack} />
+        <ScreenTitle size={22} style={styles.headerTitle}>
+          Termos de uso
+        </ScreenTitle>
       </View>
 
       <ScrollView
@@ -297,56 +290,46 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 14,
     backgroundColor: Colors.background,
   },
-  backButton: {
-    padding: 8,
-    width: 44,
-    alignItems: "flex-start",
-  },
   headerTitle: {
-    fontFamily: Fonts.title,
-    fontSize: 20,
-    color: Colors.textPrimary,
-    flex: 1,
-    textAlign: "center",
-  },
-  headerRightSpacer: {
-    width: 44,
+    letterSpacing: 0.88,
   },
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
   contentContainer: {
-    padding: 16,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingBottom: 24,
   },
   card: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: Colors.border,
-    padding: 20,
+    padding: 18,
     marginBottom: 20,
   },
   cardTitle: {
     fontFamily: Fonts.title,
-    fontSize: 22,
-    color: Colors.primary,
-    marginBottom: 16,
+    fontSize: 18,
+    textTransform: "uppercase",
+    color: Colors.ink,
+    marginBottom: 14,
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: Colors.divider,
   },
   sectionTitle: {
     fontFamily: Fonts.subtitle,
-    fontSize: 16,
-    color: Colors.textPrimary,
-    marginTop: 20,
+    fontSize: 15,
+    color: Colors.ink,
+    marginTop: 18,
     marginBottom: 8,
   },
   paragraph: {
@@ -369,7 +352,7 @@ const styles = StyleSheet.create({
   },
   bold: {
     fontFamily: Fonts.bold,
-    color: Colors.textPrimary,
+    color: Colors.ink,
   },
   highlight: {
     color: Colors.primary,

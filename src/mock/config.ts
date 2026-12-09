@@ -18,32 +18,32 @@ export const MOCK_LATENCY_MS = 450;
  */
 export const MOCK_LOGIN = {
   email: "motorista@mock.com",
-  password: "123456",
+  password: "12345678",
 };
 
-/** Dados válidos pré-preenchidos no cadastro, para avançar as etapas direto. */
+/** Dados válidos pré-preenchidos no cadastro (os mesmos do canvas). */
 export const MOCK_REGISTER = {
   account: {
-    email: "novo.motorista@mock.com",
-    password: "123456",
-    confirmPassword: "123456",
+    email: "motorista@email.com",
+    password: "12345678",
+    confirmPassword: "12345678",
   },
   personal: {
-    name: "Novo Motorista Mock",
-    phoneNumber: "11988887777",
-    customerTaxId: "12345678909",
-    postalCode: "01310100",
+    name: "Marcos da Silva",
+    phoneNumber: "(11) 98765-4321",
+    customerTaxId: "123.456.789-09",
+    postalCode: "01310-100",
     street: "Avenida Paulista",
     number: "1000",
-    additionalInfo: "Conjunto 12",
+    additionalInfo: "",
     neighborhood: "Bela Vista",
     city: "São Paulo",
     state: "SP",
   },
   vehicle: {
-    licensePlate: "MCK1A23",
-    brand: "Chevrolet",
-    model: "Onix",
+    licensePlate: "RVB2E03",
+    brand: "Fiat",
+    model: "Argo",
     year: "2022",
   },
 };

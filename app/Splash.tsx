@@ -2,7 +2,10 @@ import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { Colors, LogoSizes } from '@/src/constants/Styles';
+import { Colors } from '@/src/constants/Styles';
+
+// Deve bater com "imageWidth" do expo-splash-screen no app.json.
+const LOGO_WIDTH = 160;
 
 const LOGO = require('../assets/images/brand/ed-logo-vertical-claro.png');
 const LOGO_ASPECT_RATIO = 480 / 257;
@@ -33,8 +36,8 @@ export default function Splash() {
       <Animated.Image
         source={LOGO}
         style={{
-          width: LogoSizes.vertical,
-          height: LogoSizes.vertical / LOGO_ASPECT_RATIO,
+          width: LOGO_WIDTH,
+          height: LOGO_WIDTH / LOGO_ASPECT_RATIO,
           opacity,
         }}
         resizeMode="contain"

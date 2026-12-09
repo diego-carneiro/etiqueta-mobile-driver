@@ -1,38 +1,33 @@
 import React, { useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  Animated,
+  Image,
+  Modal,
   ScrollView,
   StyleSheet,
-  Modal,
-  Animated,
-  Alert,
-  Image,
-  ActivityIndicator,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  Bell,
-  Camera,
-  FileText,
-  LogOut,
-  Menu,
-  User,
-} from "lucide-react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 import * as ImagePicker from "expo-image-picker";
-import Constants from "expo-constants";
-import {
-  Colors,
-  Fonts,
-  Spacing,
-  BorderRadius,
-  FontSizes,
-  LogoSizes,
-} from "@/src/constants/Styles";
-import { Button, Card, Logo, Title } from "@/components/ui";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { Colors, Fonts } from "@/src/constants/Styles";
+import {
+  BackButton,
+  Button,
+  Card,
+  ICONS,
+  Icon,
+  ScreenTitle,
+  SectionLabel,
+  StatusPill,
+  getTrocaStatus,
+} from "@/components/ui";
 import { authStorage } from "@/src/api/authStorage";
 import {
   useCurrentCustomer,
@@ -40,11 +35,19 @@ import {
 } from "@/src/api/hooks/useCustomer";
 import { API_BASE_URL } from "@/src/api/axios";
 import { getApiErrorMessage } from "@/src/api/errors";
-import { getMainVehicle } from "@/src/utils/vehicleMaintenance";
+import { ApprovalStatus } from "@/src/api/types/enums";
+import {
+  getMainVehicle,
+  getNextChange,
+  getVehicleName,
+} from "@/src/utils/vehicleMaintenance";
 import { MOCK_MODE } from "@/src/mock/config";
 
 // Modo mock: a foto "do servidor" é um asset local (offline).
 const MOCK_AVATAR = require("@/src/mock/assets/avatar.png");
+
+/** Contato de suporte que já consta nos Termos de uso. */
+const SUPPORT_EMAIL = "suporte@unionxbi.com";
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -52,8 +55,9 @@ export default function ProfileScreen() {
   const queryClient = useQueryClient();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [showNotifToast, setShowNotifToast] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(0));
-  const [username, setUsername] = useState("Usuário");
+  const [username, setUsername] = useState("");
   const [customerId, setCustomerId] = useState("");
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [profileImageUri, setProfileImageUri] = useState<string | null>(null);
@@ -62,62 +66,53 @@ export default function ProfileScreen() {
   const { data: customer } = useCurrentCustomer();
   const resolvedCustomerId = customer?.id ?? customerId;
 
-  const vehicleCount = customer?.vehicles?.length ?? 0;
   const mainVehicle = getMainVehicle(customer);
-  const appVersion = Constants.expoConfig?.version ?? "";
   const mainVehicleLabel = mainVehicle
-    ? [mainVehicle.model, mainVehicle.year || null].filter(Boolean).join(" ")
+    ? [getVehicleName(mainVehicle), mainVehicle.year || null].filter(Boolean).join(" ")
     : "";
+  const vehicleStatus = getTrocaStatus(getNextChange(mainVehicle).days, {
+    pendente: mainVehicle?.approvalStatus === ApprovalStatus.WaitingApproval,
+  });
   const labelCount =
     customer?.vehicles?.reduce(
       (total, vehicle) => total + (vehicle.labels?.length ?? 0),
       0,
     ) ?? 0;
+  const initial = (username.trim()[0] ?? "").toUpperCase();
 
   useEffect(() => {
     const loadProfileData = async () => {
-      const storedUsername = await authStorage.getUsername();
-      const storedUserId = await authStorage.getUserId();
-      const storedToken = await authStorage.getToken();
-
-      if (storedUsername) {
-        setUsername(storedUsername);
-      }
-
-      if (storedUserId) {
-        setCustomerId(storedUserId);
-      }
-
+      const [storedUsername, storedUserId, storedToken] = await Promise.all([
+        authStorage.getUsername(),
+        authStorage.getUserId(),
+        authStorage.getToken(),
+      ]);
+      if (storedUsername) setUsername(storedUsername);
+      if (storedUserId) setCustomerId(storedUserId);
       setAuthToken(storedToken);
     };
-
     loadProfileData();
   }, []);
 
   useEffect(() => {
-    if (customer?.name) {
-      setUsername(customer.name);
-    }
+    if (customer?.name) setUsername(customer.name);
   }, [customer?.name]);
+
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.navigate("/(tabs)/home");
+  };
 
   const handleLogoutPress = () => {
     setShowMenu(false);
     setShowLogoutModal(true);
-    Animated.timing(fadeAnim, {
-      toValue: 1,
-      duration: 200,
-      useNativeDriver: true,
-    }).start();
+    Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
   };
 
   const handleCloseModal = () => {
-    Animated.timing(fadeAnim, {
-      toValue: 0,
-      duration: 150,
-      useNativeDriver: true,
-    }).start(() => {
-      setShowLogoutModal(false);
-    });
+    Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }).start(() =>
+      setShowLogoutModal(false),
+    );
   };
 
   const handleConfirmLogout = async () => {
@@ -125,9 +120,7 @@ export default function ProfileScreen() {
       await authStorage.clear();
       queryClient.clear();
       handleCloseModal();
-      setTimeout(() => {
-        router.replace("/(auth)/login");
-      }, 200);
+      setTimeout(() => router.replace("/(auth)/login"), 200);
     } catch (error) {
       console.error("Erro ao fazer logout:", error);
     }
@@ -138,17 +131,20 @@ export default function ProfileScreen() {
     router.push("/termsOfUse");
   };
 
-  const handleOpenNotifications = () => {
+  const handleNotifications = () => {
+    setShowNotifToast(true);
+    setTimeout(() => setShowNotifToast(false), 2500);
+  };
+
+  const handleDeleteAccount = () => {
     Alert.alert(
-      "Notificações",
-      "As configurações de notificação estarão disponíveis em breve.",
+      "Excluir minha conta",
+      `Para excluir sua conta e seus dados, fale com o suporte: ${SUPPORT_EMAIL}`,
     );
   };
 
   const handlePickProfileImage = async () => {
-    if (isUploadingPhoto) {
-      return;
-    }
+    if (isUploadingPhoto) return;
 
     if (!resolvedCustomerId) {
       Alert.alert("Erro", "Não foi possível identificar o usuário para enviar a foto.");
@@ -168,12 +164,9 @@ export default function ProfileScreen() {
       quality: 0.8,
     });
 
-    if (result.canceled || !result.assets?.length) {
-      return;
-    }
+    if (result.canceled || !result.assets?.length) return;
 
     const asset = result.assets[0];
-
     try {
       setProfileImageUri(asset.uri);
       await uploadProfilePhoto({
@@ -183,7 +176,6 @@ export default function ProfileScreen() {
         mimeType: asset.mimeType ?? "image/jpeg",
       });
     } catch (error: any) {
-      console.log("[ProfilePhoto] upload erro:", error?.response?.status, error?.response?.data);
       Alert.alert(
         "Erro no envio",
         getApiErrorMessage(error, "Não foi possível enviar a foto de perfil."),
@@ -191,179 +183,173 @@ export default function ProfileScreen() {
     }
   };
 
-  return (
-    <View style={[styles.container, { paddingTop: insets.top + Spacing.md }]}>
-      <View style={styles.header}>
-        <Title style={styles.title}>Perfil</Title>
-        <TouchableOpacity
-          onPress={() => setShowMenu(true)}
-          hitSlop={12}
-          accessibilityLabel="Menu"
-        >
-          <Menu color={Colors.textSecondary} size={22} strokeWidth={2} />
-        </TouchableOpacity>
-      </View>
+  const avatarSource = profileImageUri
+    ? { uri: profileImageUri }
+    : MOCK_MODE && customer?.hasProfilePhoto
+      ? MOCK_AVATAR
+      : customer?.hasProfilePhoto && resolvedCustomerId && authToken
+        ? {
+            uri: `${API_BASE_URL}/customers/${resolvedCustomerId}/profile-photo`,
+            headers: { Authorization: `Bearer ${authToken}` },
+          }
+        : null;
 
+  return (
+    <View style={styles.container}>
       <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.avatarSection}>
+        <View style={styles.header}>
+          <BackButton onPress={handleBack} />
+          <ScreenTitle size={22} style={{ letterSpacing: 0.88 }}>Perfil</ScreenTitle>
+          <TouchableOpacity
+            onPress={() => setShowMenu(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Menu"
+            style={styles.iconButton}
+          >
+            <Icon d={ICONS.menu} strokeWidth={2.2} />
+          </TouchableOpacity>
+        </View>
+
+        <Card radius={24} style={styles.identity}>
           <TouchableOpacity
             style={styles.avatar}
             activeOpacity={0.85}
             onPress={handlePickProfileImage}
             disabled={isUploadingPhoto}
-            accessibilityLabel="Alterar foto de perfil"
+            accessibilityRole="button"
+            accessibilityLabel="Trocar foto de perfil"
           >
-            {profileImageUri ? (
-              <Image source={{ uri: profileImageUri }} style={styles.avatarImage} />
-            ) : MOCK_MODE && customer?.hasProfilePhoto ? (
-              <Image source={MOCK_AVATAR} style={styles.avatarImage} />
-            ) : customer?.hasProfilePhoto && resolvedCustomerId && authToken ? (
-              <Image
-                source={{
-                  uri: `${API_BASE_URL}/customers/${resolvedCustomerId}/profile-photo`,
-                  headers: { Authorization: `Bearer ${authToken}` },
-                }}
-                style={styles.avatarImage}
-              />
+            {avatarSource ? (
+              <Image source={avatarSource} style={styles.avatarImage} />
             ) : (
-              <User color={Colors.primary} size={36} strokeWidth={2} />
+              <Text style={styles.avatarInitial}>{initial || "?"}</Text>
             )}
-
             <View style={styles.cameraBadge}>
               {isUploadingPhoto ? (
                 <ActivityIndicator color={Colors.onPrimary} size="small" />
               ) : (
-                <Camera color={Colors.onPrimary} size={12} strokeWidth={2.5} />
+                <Svg width={13} height={13} viewBox="0 0 24 24">
+                  <Path d={ICONS.camera} fill="none" stroke="#FFFFFF" strokeWidth={2.4} strokeLinejoin="round" />
+                  <Circle cx={12} cy={13} r={3.5} fill="none" stroke="#FFFFFF" strokeWidth={2.4} />
+                </Svg>
               )}
             </View>
           </TouchableOpacity>
-
-          <Text style={styles.userName}>{username}</Text>
-        </View>
-
-        <View style={styles.row}>
-          <Card style={styles.statCard}>
-            <Text style={styles.statLabel}>Veículos</Text>
-            <Text style={styles.statValue}>{vehicleCount}</Text>
-            {!!mainVehicleLabel && (
-              <Text style={styles.statFooter} numberOfLines={1}>
-                {mainVehicleLabel}
+          <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
+            <Text style={styles.name} numberOfLines={2}>
+              {username || "Motorista"}
+            </Text>
+            {!!customer?.email && (
+              <Text style={styles.email} numberOfLines={1}>
+                {customer.email}
               </Text>
             )}
+          </View>
+        </Card>
+
+        <View style={styles.statsRow}>
+          <Card
+            radius={20}
+            style={styles.statCard}
+            onPress={
+              mainVehicle
+                ? () =>
+                    router.push({
+                      pathname: "/(tabs)/home/vehicle",
+                      params: { vehicleId: mainVehicle.id },
+                    })
+                : undefined
+            }
+            accessibilityLabel="Ver veículo"
+          >
+            <SectionLabel style={styles.statLabel}>VEÍCULOS CADASTRADOS</SectionLabel>
+            <Text style={styles.statVehicle} numberOfLines={2}>
+              {mainVehicleLabel || "Nenhum"}
+            </Text>
+            {!!mainVehicle && <StatusPill status={vehicleStatus} />}
           </Card>
-          <Card style={styles.statCard}>
-            <Text style={styles.statLabel}>Etiquetas</Text>
-            <Text style={styles.statValue}>{labelCount}</Text>
+          <Card radius={20} style={styles.statCard}>
+            <SectionLabel style={styles.statLabel}>NÚMEROS DE ETIQUETAS</SectionLabel>
+            <Text style={styles.statNumber}>{labelCount}</Text>
+            <Text style={styles.statFoot}>
+              {labelCount === 1 ? "troca registrada" : "trocas registradas"}
+            </Text>
           </Card>
         </View>
 
-        <Text style={styles.sectionTitle}>Configuração</Text>
-
-        <View style={styles.row}>
-          <Card style={styles.settingCard} onPress={handleOpenNotifications}>
-            <Bell color={Colors.primary} size={20} strokeWidth={2} />
-            <Text style={styles.settingLabel}>Notificação</Text>
+        <View style={{ gap: 8 }}>
+          <SectionLabel>CONFIGURAÇÃO</SectionLabel>
+          <Card radius={20} style={{ overflow: "hidden" }}>
+            <TouchableOpacity style={styles.row} onPress={handleNotifications} activeOpacity={0.7}>
+              <Icon d={ICONS.bell} size={22} color={Colors.primary} />
+              <Text style={styles.rowText}>Notificação</Text>
+              <Icon d={ICONS.chevronRight} size={18} color={Colors.textSecondary} strokeWidth={2.4} />
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.row, styles.rowDivider]} onPress={handleOpenTerms} activeOpacity={0.7}>
+              <Icon d={ICONS.doc} size={22} color={Colors.primary} />
+              <Text style={styles.rowText}>Termos de uso</Text>
+              <Icon d={ICONS.chevronRight} size={18} color={Colors.textSecondary} strokeWidth={2.4} />
+            </TouchableOpacity>
           </Card>
-          <Card style={styles.settingCard} onPress={handleOpenTerms}>
-            <FileText color={Colors.primary} size={20} strokeWidth={2} />
-            <Text style={styles.settingLabel}>Termos de uso</Text>
-          </Card>
-        </View>
-
-        <View style={styles.spacer} />
-
-        <View style={styles.footer}>
-          <Logo variant="wordmark" width={LogoSizes.wordmark} />
-          {!!appVersion && (
-            <Text style={styles.version}>Versão {appVersion}</Text>
+          {showNotifToast && (
+            <View accessibilityRole="alert" style={styles.toast}>
+              <Text style={styles.toastText}>Disponível em breve</Text>
+            </View>
           )}
         </View>
 
-        <Button
-          title="Sair do perfil"
-          variant="outlinePrimary"
-          onPress={handleLogoutPress}
-        />
+        <View style={styles.footer}>
+          <Button
+            title="Sair do perfil"
+            variant="dark"
+            icon={ICONS.logout}
+            height={54}
+            onPress={handleLogoutPress}
+          />
+          <TouchableOpacity onPress={handleDeleteAccount} style={styles.deleteLink}>
+            <Text style={styles.deleteText}>Excluir minha conta</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
 
       {/* Menu (≡) */}
-      <Modal
-        visible={showMenu}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowMenu(false)}
-      >
-        <TouchableOpacity
-          style={styles.menuBackdrop}
-          activeOpacity={1}
-          onPress={() => setShowMenu(false)}
-        >
-          <View style={[styles.menu, { top: insets.top + 52 }]}>
+      <Modal visible={showMenu} transparent animationType="fade" onRequestClose={() => setShowMenu(false)}>
+        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setShowMenu(false)}>
+          <View style={[styles.menu, { top: insets.top + 12 + 58 }]}>
             <TouchableOpacity style={styles.menuItem} onPress={handleOpenTerms}>
-              <FileText color={Colors.primary} size={18} />
-              <Text style={styles.menuItemText}>Termos de uso</Text>
+              <Text style={styles.rowText}>Termos de uso</Text>
             </TouchableOpacity>
-            <View style={styles.menuDivider} />
-            <TouchableOpacity style={styles.menuItem} onPress={handleLogoutPress}>
-              <LogOut color={Colors.primary} size={18} />
-              <Text style={styles.menuItemText}>Sair do perfil</Text>
+            <TouchableOpacity style={[styles.menuItem, styles.rowDivider]} onPress={handleLogoutPress}>
+              <Text style={styles.rowText}>Sair do perfil</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
       </Modal>
 
       {/* Confirmação de saída */}
-      <Modal
-        visible={showLogoutModal}
-        transparent
-        animationType="none"
-        onRequestClose={handleCloseModal}
-      >
+      <Modal visible={showLogoutModal} transparent animationType="none" onRequestClose={handleCloseModal}>
         <Animated.View style={[styles.modalOverlay, { opacity: fadeAnim }]}>
-          <TouchableOpacity
-            style={styles.modalBackdrop}
-            activeOpacity={1}
-            onPress={handleCloseModal}
-          />
-
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={handleCloseModal} />
           <Animated.View
             style={[
               styles.modalContent,
               {
-                opacity: fadeAnim,
                 transform: [
-                  {
-                    scale: fadeAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.9, 1],
-                    }),
-                  },
+                  { scale: fadeAnim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) },
                 ],
               },
             ]}
           >
-            <Title center style={styles.modalTitle}>Sair do perfil</Title>
-            <Text style={styles.modalDescription}>
+            <ScreenTitle size={20}>Sair do perfil</ScreenTitle>
+            <Text style={styles.modalText}>
               Tem certeza que deseja sair? Você precisará entrar novamente.
             </Text>
-
             <View style={styles.modalButtons}>
-              <Button
-                title="Cancelar"
-                variant="light"
-                onPress={handleCloseModal}
-                style={styles.modalButton}
-              />
-              <Button
-                title="Sair"
-                variant="primary"
-                onPress={handleConfirmLogout}
-                style={styles.modalButton}
-              />
+              <Button title="Cancelar" variant="outline" height={52} style={{ flex: 1 }} onPress={handleCloseModal} />
+              <Button title="Sair" variant="dark" height={52} style={{ flex: 1 }} onPress={handleConfirmLogout} />
             </View>
           </Animated.View>
         </Animated.View>
@@ -372,200 +358,195 @@ export default function ProfileScreen() {
   );
 }
 
-const AVATAR = 84;
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+    gap: 14,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.lg,
   },
-  title: {
-    fontSize: FontSizes.xl + 2,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.md,
-  },
-
-  avatarSection: {
+  iconButton: {
+    width: 44,
+    height: 44,
     alignItems: "center",
-    marginTop: Spacing.md,
+    justifyContent: "center",
+  },
+  identity: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 16,
   },
   avatar: {
-    width: AVATAR,
-    height: AVATAR,
-    borderRadius: AVATAR / 2,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: Colors.brandLight,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarImage: {
-    width: "100%",
-    height: "100%",
-    borderRadius: AVATAR / 2,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+  },
+  avatarInitial: {
+    fontFamily: Fonts.title,
+    fontSize: 26,
+    color: Colors.primary,
   },
   cameraBadge: {
     position: "absolute",
-    right: 0,
-    bottom: 0,
+    right: -4,
+    bottom: -2,
     width: 26,
     height: 26,
     borderRadius: 13,
     backgroundColor: Colors.primary,
+    borderWidth: 2,
+    borderColor: Colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 2,
-    borderColor: Colors.background,
   },
-  userName: {
-    marginTop: Spacing.sm + 2,
-    fontFamily: Fonts.subtitle,
-    fontSize: FontSizes.lg,
-    color: Colors.textPrimary,
-    textAlign: "center",
+  name: {
+    fontFamily: Fonts.title,
+    fontSize: 20,
+    letterSpacing: 0.4,
+    color: Colors.ink,
   },
-
-  row: {
+  email: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    color: Colors.textSecondary,
+  },
+  statsRow: {
     flexDirection: "row",
-    gap: Spacing.sm + 4,
+    gap: 10,
   },
   statCard: {
     flex: 1,
-    marginTop: Spacing.md,
-    minHeight: 104,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    gap: 6,
   },
   statLabel: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.sm,
-    color: Colors.textSecondary,
+    fontSize: 10,
+    letterSpacing: 2,
   },
-  statValue: {
-    marginTop: 2,
+  statVehicle: {
+    fontFamily: Fonts.bold,
+    fontSize: 15,
+    color: Colors.ink,
+  },
+  statNumber: {
     fontFamily: Fonts.title,
-    fontSize: FontSizes.xxl,
-    color: Colors.textPrimary,
+    fontSize: 30,
+    lineHeight: 32,
+    color: Colors.ink,
   },
-  statFooter: {
-    marginTop: Spacing.xs,
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.sm,
+  statFoot: {
+    fontFamily: Fonts.regular,
+    fontSize: 12,
     color: Colors.textSecondary,
   },
-
-  sectionTitle: {
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.sm + 4,
-    fontFamily: Fonts.subtitle,
-    fontSize: FontSizes.lg,
-    color: Colors.textPrimary,
-  },
-  settingCard: {
-    flex: 1,
+  row: {
+    flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.md + 2,
+    gap: 14,
+    minHeight: 52,
+    paddingHorizontal: 16,
+    backgroundColor: Colors.surface,
   },
-  settingLabel: {
+  rowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  rowText: {
+    flex: 1,
     fontFamily: Fonts.semibold,
-    fontSize: FontSizes.sm,
-    color: Colors.textPrimary,
+    fontSize: 16,
+    color: Colors.ink,
   },
-
-  spacer: {
-    flexGrow: 1,
-    minHeight: Spacing.xl,
+  toast: {
+    backgroundColor: Colors.ink,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  toastText: {
+    fontFamily: Fonts.semibold,
+    fontSize: 14,
+    color: Colors.onInk,
   },
   footer: {
+    marginTop: "auto",
+    gap: 4,
+    paddingTop: 8,
+  },
+  deleteLink: {
+    minHeight: 44,
     alignItems: "center",
-    marginBottom: Spacing.md,
+    justifyContent: "center",
   },
-  version: {
-    marginTop: Spacing.xs,
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Colors.textMuted,
-  },
-
-  // Menu ≡
-  menuBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0, 2, 14, 0.15)",
+  deleteText: {
+    fontFamily: Fonts.semibold,
+    fontSize: 14,
+    color: Colors.textSecondary,
+    textDecorationLine: "underline",
   },
   menu: {
     position: "absolute",
-    right: Spacing.lg,
-    minWidth: 200,
+    right: 20,
+    width: 210,
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: BorderRadius.lg,
-    paddingVertical: Spacing.xs,
+    borderRadius: 18,
+    overflow: "hidden",
+    shadowColor: Colors.ink,
+    shadowOpacity: 0.18,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 18 },
+    elevation: 8,
   },
   menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm + 2,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md - 2,
+    minHeight: 52,
+    justifyContent: "center",
+    paddingHorizontal: 16,
   },
-  menuItemText: {
-    fontFamily: Fonts.semibold,
-    fontSize: FontSizes.md,
-    color: Colors.textPrimary,
-  },
-  menuDivider: {
-    height: 1,
-    backgroundColor: Colors.divider,
-  },
-
-  // Modal de confirmação
   modalOverlay: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  modalBackdrop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
     backgroundColor: Colors.overlay,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
   },
   modalContent: {
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.lg,
-    width: "85%",
-    maxWidth: 400,
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: Colors.surface,
+    borderRadius: 24,
+    padding: 22,
+    gap: 12,
   },
-  modalTitle: {
-    fontSize: FontSizes.xl,
-    marginBottom: Spacing.sm,
-  },
-  modalDescription: {
+  modalText: {
     fontFamily: Fonts.regular,
-    fontSize: FontSizes.md,
-    color: Colors.textSecondary,
-    textAlign: "center",
+    fontSize: 15,
     lineHeight: 22,
-    marginBottom: Spacing.lg,
+    color: Colors.textSecondary,
   },
   modalButtons: {
     flexDirection: "row",
-    gap: Spacing.sm + 4,
-  },
-  modalButton: {
-    flex: 1,
+    gap: 10,
+    marginTop: 6,
   },
 });

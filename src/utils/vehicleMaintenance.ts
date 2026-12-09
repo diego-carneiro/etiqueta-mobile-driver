@@ -77,3 +77,44 @@ export const formatDate = (dateString?: string | null): string => {
   const date = parseApiDate(dateString);
   return date ? date.toLocaleDateString("pt-BR") : "";
 };
+
+/** 58600 → "58.600 km". */
+export const formatKm = (km?: number | null): string => {
+  if (km === null || km === undefined || !Number.isFinite(km) || km <= 0) {
+    return "";
+  }
+  return `${String(Math.round(km)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} km`;
+};
+
+export const getFirstName = (name?: string | null): string =>
+  (name ?? "").trim().split(/\s+/)[0] ?? "";
+
+/** "Fiat Argo" */
+export const getVehicleName = (vehicle?: Vehicle | null): string =>
+  [vehicle?.brand, vehicle?.model].filter(Boolean).join(" ");
+
+/**
+ * Texto de um item aplicado, como nas trocas do Histórico: o óleo do motor
+ * vira "Óleo 5W-30 sintético"; os demais usam o nome do item.
+ */
+export const describeLabelItem = (item: LabelItem): string => {
+  const name = item.maintenanceTypeName ?? "";
+  if (normalizeText(name).includes("oleo motor")) {
+    const parts = [item.viscosity, item.composition?.toLowerCase()].filter(Boolean);
+    return parts.length ? `Óleo ${parts.join(" ")}` : name;
+  }
+  return name;
+};
+
+/** Próxima troca do veículo, para o anel da Home e o Histórico. */
+export const getNextChange = (vehicle?: Vehicle | null) => {
+  const latest = getLatestLabel(vehicle);
+  const soonest = getSoonestItem(latest);
+  return {
+    latest,
+    soonest,
+    days: getDaysUntil(soonest?.nextChangeDate),
+    date: formatDate(soonest?.nextChangeDate),
+    km: formatKm(soonest?.nextChangeInKm),
+  };
+};

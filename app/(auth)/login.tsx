@@ -1,51 +1,29 @@
 import React, { useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
+  Alert,
   KeyboardAvoidingView,
   Platform,
-  Alert,
-  Keyboard,
   ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  Colors,
-  Fonts,
-  Spacing,
-  FontSizes,
-  LogoSizes,
-} from "@/src/constants/Styles";
-import { Button, Field, Logo, TextLink, Title } from "@/components/ui";
+import { useRouter } from "expo-router";
+import { Colors, Fonts } from "@/src/constants/Styles";
+import { Button, Card, Field, Logo, ScreenTitle, TextLink } from "@/components/ui";
 import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
 import { isApproved } from "@/src/api/types/enums";
 import { getApiErrorMessage } from "@/src/api/errors";
-import { useRouter } from "expo-router";
 import { MOCK_LOGIN, MOCK_MODE } from "@/src/mock/config";
 import { MockLoginHint } from "@/src/mock/MockBadge";
 
 export default function LoginScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState(MOCK_MODE ? MOCK_LOGIN.email : "");
   const [password, setPassword] = useState(MOCK_MODE ? MOCK_LOGIN.password : "");
-  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const { mutateAsync: login, isPending: isLoading } = useLoginAuth();
-  const insets = useSafeAreaInsets();
-
-  React.useEffect(() => {
-    const showSub = Keyboard.addListener("keyboardDidShow", () => {
-      setIsKeyboardVisible(true);
-    });
-    const hideSub = Keyboard.addListener("keyboardDidHide", () => {
-      setIsKeyboardVisible(false);
-    });
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -54,10 +32,7 @@ export default function LoginScreen() {
     }
 
     try {
-      const data = await login({
-        email: email.trim(),
-        password,
-      });
+      const data = await login({ email: email.trim(), password });
 
       if (isApproved(data.approvalStatus, data.approvalStatusDescription)) {
         router.replace("/(tabs)/home");
@@ -75,37 +50,34 @@ export default function LoginScreen() {
     }
   };
 
+  const handleForgotPassword = () => {
+    Alert.alert("Esqueci a senha", "A recuperação de senha estará disponível em breve.");
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
-          {
-            paddingTop: insets.top + (isKeyboardVisible ? Spacing.lg : 72),
-            paddingBottom: insets.bottom + Spacing.lg,
-          },
+          { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 32 },
         ]}
-        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Logo vertical azul · 160 dp, centralizado, 72 dp abaixo da barra de status */}
-        {!isKeyboardVisible && (
-          <Logo variant="vertical" width={LogoSizes.vertical} style={styles.logo} />
-        )}
+        <View style={styles.hero}>
+          <Logo width={220} />
+          <ScreenTitle size={26} style={styles.headline}>
+            Você sabe o que o seu carro precisa.
+          </ScreenTitle>
+        </View>
 
-        <Title center style={styles.title}>Entrar</Title>
-        <Text style={styles.subtitle}>
-          A troca de óleo do seu carro{"\n"}no padrão certo.
-        </Text>
-
-        <View style={styles.spacer} />
-
-        <View style={styles.form}>
+        <Card radius={24} style={styles.form}>
           <Field
-            placeholder="E-mail"
+            label="E-mail"
+            placeholder="voce@email.com"
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -114,34 +86,31 @@ export default function LoginScreen() {
             editable={!isLoading}
           />
           <Field
-            placeholder="Senha"
+            label="Senha"
             value={password}
             onChangeText={setPassword}
             secureTextEntry
             autoComplete="password"
             editable={!isLoading}
+            onSubmitEditing={handleLogin}
           />
-
           <TextLink
-            title="Esqueceu a senha?"
-            color={Colors.textSecondary}
+            title="Esqueci a senha"
+            onPress={handleForgotPassword}
             style={styles.forgot}
-            disabled={isLoading}
           />
+          <Button title="Entrar" onPress={handleLogin} loading={isLoading} />
+        </Card>
 
+        <View style={styles.footer}>
+          <Text style={styles.firstTime}>Primeira vez aqui?</Text>
           <Button
-            title="Entrar"
-            variant="dark"
-            onPress={handleLogin}
-            loading={isLoading}
-          />
-          <Button
-            title="Criar conta"
-            variant="light"
+            title="Criar minha conta"
+            variant="outline"
             onPress={() => router.push("/(auth)/register")}
             disabled={isLoading}
+            style={{ alignSelf: "stretch" }}
           />
-
           <MockLoginHint />
         </View>
       </ScrollView>
@@ -156,32 +125,33 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: 24,
+    gap: 28,
   },
-  logo: {
-    alignSelf: "center",
-    marginBottom: Spacing.lg,
+  hero: {
+    alignItems: "center",
+    gap: 18,
   },
-  title: {
-    fontSize: FontSizes.xxl,
-  },
-  subtitle: {
-    marginTop: Spacing.sm,
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.md,
-    lineHeight: 21,
-    color: Colors.textSecondary,
+  headline: {
     textAlign: "center",
-  },
-  spacer: {
-    flexGrow: 1,
-    minHeight: Spacing.xl,
+    letterSpacing: 0.78,
   },
   form: {
-    gap: Spacing.sm + 4,
+    padding: 22,
+    gap: 16,
   },
   forgot: {
     alignSelf: "flex-end",
-    marginBottom: Spacing.xs,
+    paddingVertical: 4,
+  },
+  footer: {
+    marginTop: "auto",
+    alignItems: "center",
+    gap: 12,
+  },
+  firstTime: {
+    fontFamily: Fonts.regular,
+    fontSize: 15,
+    color: Colors.textSecondary,
   },
 });

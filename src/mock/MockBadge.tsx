@@ -20,8 +20,8 @@ export function MockLoginHint() {
   return (
     <Text style={styles.hint}>
       Modo mock: qualquer e-mail/senha entra. Para outros cenários, inclua no
-      e-mail: pendente, rejeitado, semveiculo, atrasado, emdia,
-      veiculopendente ou semetiqueta.
+      e-mail: emdia, trocaja, hoje, atrasado, semetiqueta, veiculopendente,
+      semveiculo, pendente ou rejeitado.
     </Text>
   );
 }

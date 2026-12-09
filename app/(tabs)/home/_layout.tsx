@@ -1,12 +1,8 @@
 import { Stack } from "expo-router";
 import { Colors } from "@/src/constants/Styles";
 
-export const unstable_settings = {
-  initialRouteName: "index",
-};
-
-/** Aba Histórico: lista (index) → Etiqueta (label). */
-export default function HistoryLayout() {
+/** Aba Início: Home (index) → Veículo. */
+export default function HomeLayout() {
   return (
     <Stack
       screenOptions={{
@@ -15,7 +11,7 @@ export default function HistoryLayout() {
       }}
     >
       <Stack.Screen name="index" />
-      <Stack.Screen name="label" />
+      <Stack.Screen name="vehicle" />
     </Stack>
   );
 }

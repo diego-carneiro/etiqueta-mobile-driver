@@ -1,11 +1,12 @@
 import { Stack } from "expo-router";
+import { Colors } from "@/src/constants/Styles";
 
 export default function AuthLayout() {
   return (
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: "#FFFFFF" },
+        contentStyle: { backgroundColor: Colors.background },
       }}
     >
       <Stack.Screen name="login" options={{ headerShown: false }} />
@@ -14,6 +15,7 @@ export default function AuthLayout() {
         name="pending-approval"
         options={{ headerShown: false }}
       />
+      <Stack.Screen name="terms" options={{ headerShown: false }} />
     </Stack>
   );
 }
