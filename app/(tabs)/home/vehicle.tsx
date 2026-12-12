@@ -1,6 +1,5 @@
 import React from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Colors, Fonts } from "@/src/constants/Styles";
 import {
@@ -10,6 +9,8 @@ import {
   Placa,
   ScreenTitle,
   SectionLabel,
+  TopBar,
+  useScrolled,
 } from "@/components/ui";
 import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
 import {
@@ -33,7 +34,7 @@ const MAINTENANCE_ITEMS = [
 
 export default function VehicleScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const { scrolled, ...scrollProps } = useScrolled();
   const { vehicleId } = useLocalSearchParams<{ vehicleId?: string }>();
   const { data: customer, isLoading } = useCurrentCustomer();
 
@@ -48,14 +49,16 @@ export default function VehicleScreen() {
 
   return (
     <View style={styles.container}>
+      <TopBar divider={scrolled} style={styles.header}>
+        <BackButton onPress={goBack} label="Voltar ao início" />
+        <ScreenTitle size={24} style={styles.title}>Veículo</ScreenTitle>
+      </TopBar>
+
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        {...scrollProps}
       >
-        <View style={styles.header}>
-          <BackButton onPress={goBack} label="Voltar ao início" />
-          <ScreenTitle size={24} style={styles.title}>Veículo</ScreenTitle>
-        </View>
 
         {isLoading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 80 }} />
@@ -107,6 +110,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 20,
+    paddingTop: 4,
     paddingBottom: 12,
     gap: 14,
   },

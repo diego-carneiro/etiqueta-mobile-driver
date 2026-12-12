@@ -27,6 +27,8 @@ import {
   SectionLabel,
   StatusPill,
   getTrocaStatus,
+  TopBar,
+  useScrolled,
 } from "@/components/ui";
 import { authStorage } from "@/src/api/authStorage";
 import {
@@ -52,6 +54,7 @@ const SUPPORT_EMAIL = "suporte@unionxbi.com";
 export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { scrolled, ...scrollProps } = useScrolled();
   const queryClient = useQueryClient();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -196,22 +199,24 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.container}>
+      <TopBar offset={12} divider={scrolled} style={styles.header}>
+        <BackButton onPress={handleBack} />
+        <ScreenTitle size={22} style={{ letterSpacing: 0.88 }}>Perfil</ScreenTitle>
+        <TouchableOpacity
+          onPress={() => setShowMenu(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Menu"
+          style={styles.iconButton}
+        >
+          <Icon d={ICONS.menu} strokeWidth={2.2} />
+        </TouchableOpacity>
+      </TopBar>
+
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        {...scrollProps}
       >
-        <View style={styles.header}>
-          <BackButton onPress={handleBack} />
-          <ScreenTitle size={22} style={{ letterSpacing: 0.88 }}>Perfil</ScreenTitle>
-          <TouchableOpacity
-            onPress={() => setShowMenu(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Menu"
-            style={styles.iconButton}
-          >
-            <Icon d={ICONS.menu} strokeWidth={2.2} />
-          </TouchableOpacity>
-        </View>
 
         <Card radius={24} style={styles.identity}>
           <TouchableOpacity
@@ -366,6 +371,7 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: 20,
+    paddingTop: 4,
     paddingBottom: 12,
     gap: 14,
   },

@@ -6,6 +6,13 @@ import React from "react";
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
+  KeyboardEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  Platform,
+  ScrollView,
+  ScrollViewProps,
   StyleProp,
   StyleSheet,
   Text,
@@ -17,6 +24,7 @@ import {
   ViewStyle,
 } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BorderRadius, Colors, Fonts } from "@/src/constants/Styles";
 
 /** letter-spacing do CSS (em) → React Native (px). */
@@ -112,6 +120,55 @@ export function BackButton({
       <Icon d={ICONS.back} strokeWidth={2.4} />
     </TouchableOpacity>
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Topo fixo das telas com rolagem (C07, C10, Veículo, Perfil)          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Topo com fundo sólido que respeita a área segura (Correções V1 · item 1).
+ * Fica fora do ScrollView: o conteúdo rola por baixo dele e nunca passa
+ * por cima da barra de status. `divider` mostra o filete quando há rolagem.
+ */
+export function TopBar({
+  children,
+  offset = 16,
+  divider,
+  style,
+}: {
+  children: React.ReactNode;
+  /** Espaço entre a barra de status e o conteúdo do topo. */
+  offset?: number;
+  divider?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={[
+        styles.topBar,
+        { paddingTop: insets.top + offset },
+        divider && styles.topBarDivider,
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** Liga o filete do TopBar assim que a lista sai do topo. */
+export function useScrolled(threshold = 4) {
+  const [scrolled, setScrolled] = React.useState(false);
+  const onScroll = React.useCallback(
+    (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+      const next = e.nativeEvent.contentOffset.y > threshold;
+      setScrolled((prev) => (prev === next ? prev : next));
+    },
+    [threshold],
+  );
+  return { scrolled, onScroll, scrollEventThrottle: 16 } as const;
 }
 
 /* ------------------------------------------------------------------ */
@@ -239,6 +296,111 @@ export function TextLink({
 }
 
 /* ------------------------------------------------------------------ */
+/* Rolagem de formulário com teclado (Correções V1 · item 2)            */
+/* ------------------------------------------------------------------ */
+
+type FormScrollApi = { focus: (node: View | null) => void };
+const FormScrollContext = React.createContext<FormScrollApi | null>(null);
+
+/** Folga entre o campo em foco e o teclado (ou o rodapé da tela). */
+const FOCUS_MARGIN = 24;
+
+/**
+ * ScrollView para formulários: ao tocar num Field, a tela rola sozinha até
+ * ele e o campo em foco fica sempre visível, acima do teclado.
+ *
+ * No Android (edge-to-edge) a janela não encolhe com o teclado; por isso o
+ * conteúdo ganha um espaço extra do tamanho do teclado, para que até os
+ * últimos campos consigam subir acima dele.
+ */
+export function FormScrollView({
+  children,
+  contentContainerStyle,
+  onScroll,
+  ...props
+}: ScrollViewProps) {
+  const scrollRef = React.useRef<ScrollView>(null);
+  const scrollY = React.useRef(0);
+  const focused = React.useRef<View | null>(null);
+  const keyboardTop = React.useRef<number | null>(null);
+  const [keyboardHeight, setKeyboardHeight] = React.useState(0);
+
+  const reveal = React.useCallback(() => {
+    const field = focused.current;
+    const scroll = scrollRef.current as unknown as View | null;
+    if (!field || !scroll) return;
+    scroll.measureInWindow((_sx, sy, _sw, sh) => {
+      field.measureInWindow((_fx, fy, _fw, fh) => {
+        const kbTop = keyboardTop.current;
+        const visibleTop = sy + FOCUS_MARGIN;
+        const visibleBottom =
+          (kbTop === null ? sy + sh : Math.min(sy + sh, kbTop)) - FOCUS_MARGIN;
+        let delta = 0;
+        if (fy + fh > visibleBottom) delta = fy + fh - visibleBottom;
+        // Campo maior que a área livre: mostra o começo (rótulo + entrada).
+        if (fy - delta < visibleTop) delta = fy - visibleTop;
+        if (Math.abs(delta) < 1) return;
+        scrollRef.current?.scrollTo({
+          y: Math.max(0, scrollY.current + delta),
+          animated: true,
+        });
+      });
+    });
+  }, []);
+
+  React.useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const show = Keyboard.addListener(showEvent, (e: KeyboardEvent) => {
+      keyboardTop.current = e.endCoordinates.screenY;
+      if (Platform.OS === "android") setKeyboardHeight(e.endCoordinates.height);
+      // Espera o layout novo (espaço extra / KeyboardAvoidingView).
+      setTimeout(reveal, Platform.OS === "ios" ? 280 : 80);
+    });
+    const hide = Keyboard.addListener(hideEvent, () => {
+      keyboardTop.current = null;
+      setKeyboardHeight(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [reveal]);
+
+  const api = React.useMemo<FormScrollApi>(
+    () => ({
+      focus: (node) => {
+        focused.current = node;
+        // Teclado já aberto (troca de campo): rola na hora.
+        if (keyboardTop.current !== null) setTimeout(reveal, 0);
+      },
+    }),
+    [reveal],
+  );
+
+  return (
+    <FormScrollContext.Provider value={api}>
+      <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        {...props}
+        onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          scrollY.current = e.nativeEvent.contentOffset.y;
+          onScroll?.(e);
+        }}
+        contentContainerStyle={[
+          contentContainerStyle,
+          keyboardHeight > 0 && { paddingBottom: keyboardHeight + FOCUS_MARGIN },
+        ]}
+      >
+        {children}
+      </ScrollView>
+    </FormScrollContext.Provider>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Campo (.campo: rótulo 15px 700 + entrada 54px, contorno #9AA6BF)    */
 /* ------------------------------------------------------------------ */
 
@@ -250,17 +412,23 @@ type FieldProps = TextInputProps & {
 };
 
 export const Field = React.forwardRef<TextInput, FieldProps>(function Field(
-  { label, hint, inputStyle, containerStyle, ...props },
+  { label, hint, inputStyle, containerStyle, onFocus, ...props },
   ref,
 ) {
+  const boxRef = React.useRef<View>(null);
+  const formScroll = React.useContext(FormScrollContext);
   return (
-    <View style={[styles.field, containerStyle]}>
+    <View ref={boxRef} collapsable={false} style={[styles.field, containerStyle]}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
         ref={ref}
         placeholderTextColor={Colors.placeholder}
         accessibilityLabel={label}
         style={[styles.fieldInput, inputStyle]}
+        onFocus={(e) => {
+          formScroll?.focus(boxRef.current);
+          onFocus?.(e);
+        }}
         {...props}
       />
       {!!hint && <Text style={styles.fieldHint}>{hint}</Text>}
@@ -592,6 +760,17 @@ export function StatusTroca({
 /* ------------------------------------------------------------------ */
 
 const styles = StyleSheet.create({
+  topBar: {
+    zIndex: 1,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+    backgroundColor: Colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: "transparent",
+  },
+  topBarDivider: {
+    borderBottomColor: Colors.border,
+  },
   iconButton: {
     width: 44,
     height: 44,

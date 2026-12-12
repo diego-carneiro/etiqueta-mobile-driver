@@ -3,7 +3,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -11,7 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Colors, Fonts } from "@/src/constants/Styles";
-import { Button, Card, Field, Logo, ScreenTitle, TextLink } from "@/components/ui";
+import { Button, Card, Field, FormScrollView, Logo, ScreenTitle, TextLink } from "@/components/ui";
 import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
 import { isApproved } from "@/src/api/types/enums";
 import { getApiErrorMessage } from "@/src/api/errors";
@@ -59,8 +58,7 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
+      <FormScrollView
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 32 },
@@ -113,7 +111,7 @@ export default function LoginScreen() {
           />
           <MockLoginHint />
         </View>
-      </ScrollView>
+      </FormScrollView>
     </KeyboardAvoidingView>
   );
 }

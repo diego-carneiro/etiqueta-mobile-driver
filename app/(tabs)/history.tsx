@@ -1,6 +1,5 @@
 import React from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
 import { Colors, Fonts } from "@/src/constants/Styles";
 import {
@@ -12,6 +11,8 @@ import {
   SectionLabel,
   StatusPill,
   getTrocaStatus,
+  TopBar,
+  useScrolled,
 } from "@/components/ui";
 import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
 import { ApprovalStatus } from "@/src/api/types/enums";
@@ -30,7 +31,7 @@ const TIMELINE_LIMIT = 3;
 const MARKER = 28;
 
 export default function HistoryScreen() {
-  const insets = useSafeAreaInsets();
+  const { scrolled, ...scrollProps } = useScrolled();
   const { vehicleId } = useLocalSearchParams<{ vehicleId?: string }>();
   const { data: customer, isLoading } = useCurrentCustomer();
 
@@ -50,14 +51,16 @@ export default function HistoryScreen() {
 
   return (
     <View style={styles.container}>
+      <TopBar offset={20} divider={scrolled} style={{ gap: 6 }}>
+        {!!eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+        <ScreenTitle>Histórico</ScreenTitle>
+      </TopBar>
+
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        {...scrollProps}
       >
-        <View style={{ gap: 6 }}>
-          {!!eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-          <ScreenTitle>Histórico</ScreenTitle>
-        </View>
 
         {isLoading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 80 }} />
@@ -148,6 +151,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 20,
+    paddingTop: 4,
     paddingBottom: 12,
     gap: 16,
   },

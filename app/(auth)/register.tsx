@@ -3,7 +3,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -16,6 +15,7 @@ import {
   Checkbox,
   Eyebrow,
   Field,
+  FormScrollView,
   Placa,
   ScreenTitle,
   SectionLabel,
@@ -430,16 +430,17 @@ export default function RegisterScreen() {
         <StepHeader step={currentStep} total={TOTAL_STEPS} onBack={handleBack} />
       </View>
 
-      <ScrollView
+      {/* key: cada etapa abre do topo. */}
+      <FormScrollView
+        key={currentStep}
         style={{ flex: 1 }}
-        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
         {currentStep === 1 && renderAccountStep()}
         {currentStep === 2 && renderPersonalStep()}
         {currentStep === 3 && renderVehicleStep()}
-      </ScrollView>
+      </FormScrollView>
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + 24 }]}>
         {currentStep === 1 ? (

@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Colors, Fonts } from "@/src/constants/Styles";
 import {
@@ -18,6 +17,8 @@ import {
   Placa,
   SectionLabel,
   StatusTroca,
+  TopBar,
+  useScrolled,
 } from "@/components/ui";
 import { authStorage } from "@/src/api/authStorage";
 import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
@@ -42,7 +43,7 @@ const getMessage = (days: number | null, pending: boolean) => {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const { scrolled, ...scrollProps } = useScrolled();
   const [username, setUsername] = useState("");
   const { data: customer, isLoading } = useCurrentCustomer();
 
@@ -73,16 +74,18 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
+      <TopBar divider={scrolled}>
+        <Text style={styles.hello}>Olá,</Text>
+        <Text style={styles.name} numberOfLines={1}>
+          {getFirstName(username) || "motorista"}
+        </Text>
+      </TopBar>
+
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        {...scrollProps}
       >
-        <View>
-          <Text style={styles.hello}>Olá,</Text>
-          <Text style={styles.name} numberOfLines={1}>
-            {getFirstName(username) || "motorista"}
-          </Text>
-        </View>
 
         {isLoading ? (
           <View style={styles.centered}>
@@ -150,6 +153,7 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: 20,
+    paddingTop: 4,
     paddingBottom: 12,
     gap: 12,
   },

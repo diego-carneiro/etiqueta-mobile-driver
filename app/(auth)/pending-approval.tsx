@@ -14,6 +14,7 @@ import {
 import { ApprovalStatus, parseApprovalStatus } from "@/src/api/types/enums";
 import { getApiErrorMessage } from "@/src/api/errors";
 import { getMainVehicle, getVehicleName } from "@/src/utils/vehicleMaintenance";
+import { notifyClientApproved } from "@/src/notifications/approval";
 
 const STEPS = [
   "Escolha uma loja parceira perto de você.",
@@ -50,6 +51,8 @@ export default function PendingApprovalScreen() {
 
         if (current === ApprovalStatus.Approved) {
           queryClient.setQueryData(["customerMe"], data);
+          // Item 3 (Correções V1): avisa "Cliente aprovado" e guarda a data.
+          notifyClientApproved(data.id);
           router.replace("/(tabs)/home");
           return;
         }
