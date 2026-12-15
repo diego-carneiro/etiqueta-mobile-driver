@@ -26,6 +26,7 @@ import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
 import { getApiErrorMessage } from "@/src/api/errors";
 import { isValidPlate, normalizePlate, onlyDigits } from "@/src/utils/normalize";
 import { PASSWORD_HINT, validatePassword } from "@/src/utils/password";
+import { formatCpf, isValidCpf } from "@/src/utils/cpf";
 
 const TOTAL_STEPS = 3;
 
@@ -48,7 +49,7 @@ export default function RegisterScreen() {
   const [personalData, setPersonalData] = useState({
     name: "",
     phoneNumber: "",
-    customerTaxId: "",
+    cpf: "",
     postalCode: "",
     street: "",
     number: "",
@@ -100,13 +101,14 @@ export default function RegisterScreen() {
 
   const validatePersonal = () => {
     const d = personalData;
-    if (!d.name.trim() || !d.phoneNumber.trim() || !d.customerTaxId.trim()) {
+    if (!d.name.trim() || !d.phoneNumber.trim() || !d.cpf.trim()) {
       Alert.alert("Campos obrigatórios", "Preencha nome, celular e CPF.");
       return false;
     }
-    // O backend aceita somente CPF (11 dígitos); CNPJ é rejeitado.
-    if (onlyDigits(d.customerTaxId).length !== 11) {
-      Alert.alert("CPF inválido", "Informe um CPF com 11 dígitos.");
+    // `taxId` no backend: somente CPF. Os dígitos verificadores são
+    // conferidos aqui, porque o backend só confere a quantidade de dígitos.
+    if (!isValidCpf(d.cpf)) {
+      Alert.alert("CPF inválido", "Confira o CPF informado.");
       return false;
     }
     const phoneDigits = onlyDigits(d.phoneNumber);
@@ -171,9 +173,8 @@ export default function RegisterScreen() {
         email,
         password: accountData.password,
         phoneNumber: onlyDigits(personalData.phoneNumber),
-        // CPF só com dígitos: o funcionário busca por GET
-        // /customers/pending-approval?taxId=<somente dígitos>.
-        taxId: onlyDigits(personalData.customerTaxId),
+        // CPF vai em `taxId`, só com dígitos.
+        taxId: onlyDigits(personalData.cpf),
         vehicle: {
           licensePlate: plate,
           brand: vehicleData.brand.trim(),
@@ -314,8 +315,9 @@ export default function RegisterScreen() {
         <Field
           label="CPF"
           placeholder="000.000.000-00"
-          value={personalData.customerTaxId}
-          onChangeText={setPersonal("customerTaxId")}
+          value={personalData.cpf}
+          onChangeText={(text) => setPersonal("cpf")(formatCpf(text))}
+          maxLength={14}
           keyboardType="number-pad"
           editable={!isPending}
         />
