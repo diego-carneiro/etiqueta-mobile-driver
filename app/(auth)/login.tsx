@@ -13,15 +13,13 @@ import { Colors, Fonts } from "@/src/constants/Styles";
 import { Button, Card, Field, FormScrollView, Logo, ScreenTitle, TextLink } from "@/components/ui";
 import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
 import { isApproved } from "@/src/api/types/enums";
-import { getApiErrorMessage } from "@/src/api/errors";
-import { MOCK_LOGIN, MOCK_MODE } from "@/src/mock/config";
-import { MockLoginHint } from "@/src/mock/MockBadge";
+import { getApiErrorMessage, getApiErrorStatus } from "@/src/api/errors";
 
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [email, setEmail] = useState(MOCK_MODE ? MOCK_LOGIN.email : "");
-  const [password, setPassword] = useState(MOCK_MODE ? MOCK_LOGIN.password : "");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const { mutateAsync: login, isPending: isLoading } = useLoginAuth();
 
   const handleLogin = async () => {
@@ -38,19 +36,23 @@ export default function LoginScreen() {
       } else {
         router.replace("/(auth)/pending-approval");
       }
-    } catch (error: any) {
-      const status = error?.response?.status;
+    } catch (error) {
+      const status = getApiErrorStatus(error);
+      // 404 "User not found." (e-mail inexistente) e 401 (senha errada) são
+      // erro de credencial. Rejeitado/desativado chegam como 400 com mensagem.
       const message =
-        status === 401
+        status === 401 || status === 404
           ? "E-mail ou senha inválidos."
           : getApiErrorMessage(error, "Não foi possível realizar login.");
-      // Clientes rejeitados recebem 400 no login (ver swagger POST /customers/login).
       Alert.alert("Erro no login", message);
     }
   };
 
   const handleForgotPassword = () => {
-    Alert.alert("Esqueci a senha", "A recuperação de senha estará disponível em breve.");
+    router.push({
+      pathname: "/(auth)/forgot-password",
+      params: email.trim() ? { email: email.trim() } : {},
+    });
   };
 
   return (
@@ -109,7 +111,6 @@ export default function LoginScreen() {
             disabled={isLoading}
             style={{ alignSelf: "stretch" }}
           />
-          <MockLoginHint />
         </View>
       </FormScrollView>
     </KeyboardAvoidingView>

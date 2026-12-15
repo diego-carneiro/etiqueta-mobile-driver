@@ -1,9 +1,9 @@
 /**
  * Enums do backend (EtiquetaDigital.API).
  *
- * O swagger expõe os enums apenas como inteiros (sem nomes). Os significados
- * abaixo vêm da descrição do endpoint POST /customers/login:
- *   "approvalStatus (0 = WaitingApproval, 1 = Approved, 2 = Rejected)".
+ * Valores conforme o swagger (ApprovalStatusEnum) e
+ * GET /reference-data/enums/approvalStatus:
+ *   0 = WaitingApproval, 1 = Approved, 2 = Rejected.
  *
  * IMPORTANTE: `approvalStatusDescription` é o nome do enum em inglês
  * ("WaitingApproval", "Approved", "Rejected") e NÃO deve ser usado para
@@ -80,3 +80,14 @@ export type MaintenanceItemType = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 /** Valores calculados em `LabelItemDTO.status` (ver GET /labels/last). */
 export type LabelItemStatus = "Reviewed" | "Expired";
+
+/** FuelTypeEnum (VehicleDTO.fuelType). */
+export enum FuelType {
+  Gasoline = 1,
+  Ethanol = 2,
+  Flex = 3,
+  Diesel = 4,
+  Cng = 5,
+  Electric = 6,
+  Hybrid = 7,
+}

@@ -15,7 +15,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
 import { Colors, Fonts } from "@/src/constants/Styles";
 import {
   BackButton,
@@ -28,34 +27,31 @@ import {
   StatusPill,
   getTrocaStatus,
   TopBar,
+  pullToRefresh,
   useScrolled,
 } from "@/components/ui";
 import { authStorage } from "@/src/api/authStorage";
 import {
   useCurrentCustomer,
+  useDeleteAccount,
   useUploadCustomerProfilePhoto,
 } from "@/src/api/hooks/useCustomer";
-import { API_BASE_URL } from "@/src/api/axios";
+import { useRefreshByUser } from "@/src/api/hooks/useRefreshByUser";
+import { API_BASE_URL, endSession } from "@/src/api/axios";
+import { getCustomerProfilePhotoUrl } from "@/src/api/services/customerService";
 import { getApiErrorMessage } from "@/src/api/errors";
+import { APP_VARIANT, APP_VERSION } from "@/src/config/env";
 import { ApprovalStatus } from "@/src/api/types/enums";
 import {
   getMainVehicle,
   getNextChange,
   getVehicleName,
 } from "@/src/utils/vehicleMaintenance";
-import { MOCK_MODE } from "@/src/mock/config";
-
-// Modo mock: a foto "do servidor" é um asset local (offline).
-const MOCK_AVATAR = require("@/src/mock/assets/avatar.png");
-
-/** Contato de suporte que já consta nos Termos de uso. */
-const SUPPORT_EMAIL = "suporte@unionxbi.com";
 
 export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scrolled, ...scrollProps } = useScrolled();
-  const queryClient = useQueryClient();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showNotifToast, setShowNotifToast] = useState(false);
@@ -64,9 +60,14 @@ export default function ProfileScreen() {
   const [customerId, setCustomerId] = useState("");
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [profileImageUri, setProfileImageUri] = useState<string | null>(null);
+  /** Muda após um upload, para a URL da foto não vir do cache antigo. */
+  const [photoVersion, setPhotoVersion] = useState<number | undefined>();
+  const [photoFailed, setPhotoFailed] = useState(false);
   const { mutateAsync: uploadProfilePhoto, isPending: isUploadingPhoto } =
     useUploadCustomerProfilePhoto();
-  const { data: customer } = useCurrentCustomer();
+  const { mutateAsync: deleteAccount, isPending: isDeletingAccount } = useDeleteAccount();
+  const { data: customer, refetch } = useCurrentCustomer();
+  const { isRefetchingByUser, refetchByUser } = useRefreshByUser(refetch);
   const resolvedCustomerId = customer?.id ?? customerId;
 
   const mainVehicle = getMainVehicle(customer);
@@ -120,8 +121,7 @@ export default function ProfileScreen() {
 
   const handleConfirmLogout = async () => {
     try {
-      await authStorage.clear();
-      queryClient.clear();
+      await endSession();
       handleCloseModal();
       setTimeout(() => router.replace("/(auth)/login"), 200);
     } catch (error) {
@@ -139,10 +139,28 @@ export default function ProfileScreen() {
     setTimeout(() => setShowNotifToast(false), 2500);
   };
 
+  const confirmDeleteAccount = async () => {
+    if (!resolvedCustomerId) return;
+    try {
+      await deleteAccount(resolvedCustomerId);
+      router.replace("/(auth)/login");
+    } catch (error) {
+      Alert.alert(
+        "Erro ao excluir",
+        getApiErrorMessage(error, "Não foi possível excluir sua conta agora."),
+      );
+    }
+  };
+
   const handleDeleteAccount = () => {
+    if (isDeletingAccount) return;
     Alert.alert(
       "Excluir minha conta",
-      `Para excluir sua conta e seus dados, fale com o suporte: ${SUPPORT_EMAIL}`,
+      "Sua conta será desativada e você não conseguirá mais entrar com este e-mail. Deseja continuar?",
+      [
+        { text: "Cancelar", style: "cancel" },
+        { text: "Excluir", style: "destructive", onPress: confirmDeleteAccount },
+      ],
     );
   };
 
@@ -178,7 +196,10 @@ export default function ProfileScreen() {
         fileName: asset.fileName ?? `profile-${Date.now()}.jpg`,
         mimeType: asset.mimeType ?? "image/jpeg",
       });
-    } catch (error: any) {
+      setPhotoFailed(false);
+      setPhotoVersion(Date.now());
+    } catch (error) {
+      setProfileImageUri(null);
       Alert.alert(
         "Erro no envio",
         getApiErrorMessage(error, "Não foi possível enviar a foto de perfil."),
@@ -186,16 +207,15 @@ export default function ProfileScreen() {
     }
   };
 
+  // GET /customers/{id}/profile-photo exige Bearer: vai no header da imagem.
   const avatarSource = profileImageUri
     ? { uri: profileImageUri }
-    : MOCK_MODE && customer?.hasProfilePhoto
-      ? MOCK_AVATAR
-      : customer?.hasProfilePhoto && resolvedCustomerId && authToken
-        ? {
-            uri: `${API_BASE_URL}/customers/${resolvedCustomerId}/profile-photo`,
-            headers: { Authorization: `Bearer ${authToken}` },
-          }
-        : null;
+    : customer?.hasProfilePhoto && resolvedCustomerId && authToken && !photoFailed
+      ? {
+          uri: getCustomerProfilePhotoUrl(API_BASE_URL, resolvedCustomerId, photoVersion),
+          headers: { Authorization: `Bearer ${authToken}` },
+        }
+      : null;
 
   return (
     <View style={styles.container}>
@@ -215,6 +235,7 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={pullToRefresh(isRefetchingByUser, refetchByUser)}
         {...scrollProps}
       >
 
@@ -228,7 +249,11 @@ export default function ProfileScreen() {
             accessibilityLabel="Trocar foto de perfil"
           >
             {avatarSource ? (
-              <Image source={avatarSource} style={styles.avatarImage} />
+              <Image
+                source={avatarSource}
+                style={styles.avatarImage}
+                onError={() => setPhotoFailed(true)}
+              />
             ) : (
               <Text style={styles.avatarInitial}>{initial || "?"}</Text>
             )}
@@ -314,9 +339,20 @@ export default function ProfileScreen() {
             height={54}
             onPress={handleLogoutPress}
           />
-          <TouchableOpacity onPress={handleDeleteAccount} style={styles.deleteLink}>
-            <Text style={styles.deleteText}>Excluir minha conta</Text>
+          <TouchableOpacity
+            onPress={handleDeleteAccount}
+            style={styles.deleteLink}
+            disabled={isDeletingAccount}
+          >
+            {isDeletingAccount ? (
+              <ActivityIndicator color={Colors.textSecondary} />
+            ) : (
+              <Text style={styles.deleteText}>Excluir minha conta</Text>
+            )}
           </TouchableOpacity>
+          <Text style={styles.version}>
+            Versão {APP_VERSION} · {APP_VARIANT.toUpperCase()}
+          </Text>
         </View>
       </ScrollView>
 
@@ -502,6 +538,13 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
+  },
+  version: {
+    fontFamily: Fonts.regular,
+    fontSize: 11,
+    color: Colors.textSecondary,
+    textAlign: "center",
+    opacity: 0.7,
   },
   deleteText: {
     fontFamily: Fonts.semibold,

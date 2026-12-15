@@ -4,6 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Colors, Fonts } from "@/src/constants/Styles";
 import {
   Card,
+  ErrorState,
   Eyebrow,
   ICONS,
   Icon,
@@ -12,9 +13,12 @@ import {
   StatusPill,
   getTrocaStatus,
   TopBar,
+  pullToRefresh,
   useScrolled,
 } from "@/components/ui";
 import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
+import { useRefreshByUser } from "@/src/api/hooks/useRefreshByUser";
+import { getApiErrorMessage } from "@/src/api/errors";
 import { ApprovalStatus } from "@/src/api/types/enums";
 import {
   describeLabelItem,
@@ -33,7 +37,9 @@ const MARKER = 28;
 export default function HistoryScreen() {
   const { scrolled, ...scrollProps } = useScrolled();
   const { vehicleId } = useLocalSearchParams<{ vehicleId?: string }>();
-  const { data: customer, isLoading } = useCurrentCustomer();
+  const { data: customer, isLoading, isError, error, refetch, isRefetching } =
+    useCurrentCustomer();
+  const { isRefetchingByUser, refetchByUser } = useRefreshByUser(refetch);
 
   const vehicle = vehicleId
     ? customer?.vehicles?.find((v) => v.id === vehicleId)
@@ -59,11 +65,18 @@ export default function HistoryScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={pullToRefresh(isRefetchingByUser, refetchByUser)}
         {...scrollProps}
       >
 
         {isLoading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 80 }} />
+        ) : isError && !customer ? (
+          <ErrorState
+            message={getApiErrorMessage(error, "Não foi possível carregar o histórico.")}
+            onRetry={() => refetch()}
+            retrying={isRefetching}
+          />
         ) : labels.length === 0 ? (
           <Card radius={20} style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>

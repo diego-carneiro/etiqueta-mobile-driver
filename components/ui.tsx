@@ -11,6 +11,7 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
+  RefreshControl,
   ScrollView,
   ScrollViewProps,
   StyleProp,
@@ -759,7 +760,73 @@ export function StatusTroca({
 
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* Estados de dados (erro da API / puxar para atualizar)                */
+/* ------------------------------------------------------------------ */
+
+/** Cartão de erro com "Tentar novamente", para quando a API falha. */
+export function ErrorState({
+  title = "Não foi possível carregar",
+  message,
+  onRetry,
+  retrying,
+}: {
+  title?: string;
+  message: string;
+  onRetry?: () => void;
+  retrying?: boolean;
+}) {
+  return (
+    <Card radius={20} style={styles.errorCard}>
+      <Text style={styles.errorTitle}>{title}</Text>
+      <Text style={styles.errorText}>{message}</Text>
+      {onRetry && (
+        <Button
+          title="Tentar novamente"
+          variant="outline"
+          height={48}
+          onPress={onRetry}
+          loading={retrying}
+          style={{ alignSelf: "stretch", marginTop: 4 }}
+        />
+      )}
+    </Card>
+  );
+}
+
+/**
+ * RefreshControl nas cores do app, para "puxar para atualizar". É uma função
+ * (não um componente) porque o ScrollView do Android clona o elemento
+ * recebido em `refreshControl` e precisa que ele seja o RefreshControl real.
+ */
+export const pullToRefresh = (refreshing: boolean, onRefresh: () => void) => (
+  <RefreshControl
+    refreshing={refreshing}
+    onRefresh={onRefresh}
+    colors={[Colors.primary]}
+    tintColor={Colors.primary}
+  />
+);
+
 const styles = StyleSheet.create({
+  errorCard: {
+    padding: 20,
+    gap: 8,
+    alignItems: "center",
+  },
+  errorTitle: {
+    fontFamily: Fonts.bold,
+    fontSize: 17,
+    color: Colors.ink,
+    textAlign: "center",
+  },
+  errorText: {
+    fontFamily: Fonts.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: Colors.textSecondary,
+    textAlign: "center",
+  },
   topBar: {
     zIndex: 1,
     paddingHorizontal: 20,

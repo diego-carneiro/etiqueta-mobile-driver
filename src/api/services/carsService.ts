@@ -1,5 +1,5 @@
 import api from "../axios";
-import type { ApprovalStatus } from "../types/enums";
+import type { ApprovalStatus, FuelType } from "../types/enums";
 import type { Label } from "./labelsService";
 
 /** VehicleCreateDTO / VehicleUpdateDTO */
@@ -8,6 +8,8 @@ export type VehicleParams = {
   brand: string; // máx. 100
   model: string; // máx. 200
   year: number;
+  color?: string | null; // máx. 30
+  fuelType?: FuelType;
   isMain: boolean;
 };
 
@@ -19,6 +21,9 @@ export type Vehicle = {
   brand: string | null;
   model: string | null;
   year: number;
+  color: string | null;
+  fuelType: FuelType | null;
+  fuelTypeDescription: string | null;
   currentMileage: number | null;
   approvalStatus: ApprovalStatus;
   approvalStatusDescription: string | null;
@@ -33,24 +38,40 @@ export type Vehicle = {
 
 /**
  * POST /vehicles — Policy: CustomerOrAdmin. O id do cliente vai no header
- * `customerId` (não no corpo).
+ * `customerId` (não no corpo). O veículo nasce WaitingApproval, e
+ * `isMain: true` responde 400 se o cliente já tiver um veículo principal.
  */
 export const createVehicle = async (
   customerId: string,
   params: VehicleParams,
 ): Promise<Vehicle> => {
-  const response = await api.post("/vehicles", params, {
+  const response = await api.post<Vehicle>("/vehicles", params, {
     headers: { customerId },
   });
   return response.data;
 };
 
-/** PUT /vehicles/{vehicleId} — Policy: CustomerOrAdmin. Retorna 204. */
+/**
+ * PUT /vehicles/{vehicleId} — Policy: CustomerOrAdmin. Retorna 204.
+ *
+ * É SUBSTITUIÇÃO TOTAL: campo omitido vira vazio/false no servidor. Por isso
+ * recebe o veículo atual e as mudanças, e sempre envia o objeto completo.
+ */
 export const updateVehicle = async (
-  vehicleId: string,
-  params: VehicleParams,
+  current: Vehicle,
+  changes: Partial<VehicleParams>,
 ): Promise<void> => {
-  await api.put(`/vehicles/${vehicleId}`, params);
+  const body: VehicleParams = {
+    licensePlate: current.licensePlate ?? "",
+    brand: current.brand ?? "",
+    model: current.model ?? "",
+    year: current.year,
+    color: current.color,
+    ...(current.fuelType ? { fuelType: current.fuelType } : {}),
+    isMain: current.isMain,
+    ...changes,
+  };
+  await api.put(`/vehicles/${current.id}`, body);
 };
 
 // GET /vehicles/{vehicleId}, GET /vehicles/{licensePlate} e GET /vehicles/lookup

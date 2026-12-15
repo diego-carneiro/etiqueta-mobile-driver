@@ -51,7 +51,7 @@ export interface CustomerUpdateParams {
  * motorista (Policy: Employee, Company, Admin), por isso não são usados aqui.
  */
 export const getCurrentCustomer = async (): Promise<Customer> => {
-  const response = await api.get("/customers/me");
+  const response = await api.get<Customer>("/customers/me");
   return response.data;
 };
 
@@ -73,8 +73,25 @@ export const changeCustomerPassword = async (
   );
 };
 
-export const getCustomerProfilePhotoUrl = (baseUrl: string, customerId: string) =>
-  `${baseUrl}/customers/${customerId}/profile-photo`;
+/**
+ * DELETE /customers/{customerId} — Policy: CustomerOrAdmin. Exclusão lógica
+ * (isActive = false): depois disso o login responde 400 "conta desativada".
+ */
+export const deleteCustomer = async (customerId: string): Promise<void> => {
+  await api.delete(`/customers/${customerId}`);
+};
+
+/**
+ * GET /customers/{customerId}/profile-photo (binário, exige Bearer).
+ * `version` muda a URL depois de um upload, para o <Image> não reaproveitar
+ * a foto antiga do cache.
+ */
+export const getCustomerProfilePhotoUrl = (
+  baseUrl: string,
+  customerId: string,
+  version?: number | string,
+) =>
+  `${baseUrl}/customers/${customerId}/profile-photo${version ? `?v=${version}` : ""}`;
 
 export interface UploadCustomerProfilePhotoParams {
   customerId: string;

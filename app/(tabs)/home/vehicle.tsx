@@ -5,14 +5,18 @@ import { Colors, Fonts } from "@/src/constants/Styles";
 import {
   BackButton,
   Card,
+  ErrorState,
   InkPillRow,
   Placa,
   ScreenTitle,
   SectionLabel,
   TopBar,
+  pullToRefresh,
   useScrolled,
 } from "@/components/ui";
 import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
+import { useRefreshByUser } from "@/src/api/hooks/useRefreshByUser";
+import { getApiErrorMessage } from "@/src/api/errors";
 import {
   findLabelItem,
   getLatestLabel,
@@ -36,7 +40,9 @@ export default function VehicleScreen() {
   const router = useRouter();
   const { scrolled, ...scrollProps } = useScrolled();
   const { vehicleId } = useLocalSearchParams<{ vehicleId?: string }>();
-  const { data: customer, isLoading } = useCurrentCustomer();
+  const { data: customer, isLoading, isError, error, refetch, isRefetching } =
+    useCurrentCustomer();
+  const { isRefetchingByUser, refetchByUser } = useRefreshByUser(refetch);
 
   const vehicle =
     customer?.vehicles?.find((v) => v.id === vehicleId) ?? getMainVehicle(customer);
@@ -57,11 +63,18 @@ export default function VehicleScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={pullToRefresh(isRefetchingByUser, refetchByUser)}
         {...scrollProps}
       >
 
         {isLoading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 80 }} />
+        ) : isError && !customer ? (
+          <ErrorState
+            message={getApiErrorMessage(error, "Não foi possível carregar o veículo.")}
+            onRetry={() => refetch()}
+            retrying={isRefetching}
+          />
         ) : !vehicle ? (
           <Text style={styles.empty}>Veículo não encontrado.</Text>
         ) : (

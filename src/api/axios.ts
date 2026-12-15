@@ -1,14 +1,12 @@
 import axios from "axios";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
-import { AUTH_STORAGE_KEYS, authStorage } from "./authStorage";
+import { authStorage } from "./authStorage";
 import { queryClient } from "./queryClient";
-import { MOCK_MODE } from "../mock/config";
-import { mockAdapter } from "../mock/adapter";
+import { API_BASE_URL } from "../config/env";
 
-export const API_BASE_URL = "https://etiqueta-back-production.up.railway.app";
+export { API_BASE_URL };
 
-/** Rotas públicas: um 401/400 nelas é erro de credencial, não sessão expirada. */
+/** Rotas públicas: um 401/400/404 nelas é erro de credencial, não sessão expirada. */
 const PUBLIC_ENDPOINTS = ["/customers/login", "/auth/password-recovery"];
 
 const isPublicEndpoint = (url?: string) =>
@@ -16,12 +14,11 @@ const isPublicEndpoint = (url?: string) =>
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15000,
+  timeout: 20000,
   headers: {
     "Content-Type": "application/json",
+    Accept: "application/json",
   },
-  // Modo mock: nenhuma requisição sai do aparelho.
-  ...(MOCK_MODE ? { adapter: mockAdapter } : {}),
 });
 
 api.interceptors.request.use(async (config) => {
@@ -29,8 +26,7 @@ api.interceptors.request.use(async (config) => {
     return config;
   }
 
-  const token = await AsyncStorage.getItem(AUTH_STORAGE_KEYS.token);
-
+  const token = await authStorage.getToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -38,13 +34,31 @@ api.interceptors.request.use(async (config) => {
   return config;
 });
 
+/** Evita vários redirecionamentos quando várias requisições falham juntas. */
+let isHandlingUnauthorized = false;
+
+export const endSession = async () => {
+  await authStorage.clear();
+  queryClient.clear();
+};
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error.response?.status === 401 && !isPublicEndpoint(error.config?.url)) {
-      await authStorage.clear();
-      queryClient.clear();
-      router.replace("/(auth)/login");
+    const hadToken = !!error.config?.headers?.Authorization;
+    if (
+      error.response?.status === 401 &&
+      hadToken &&
+      !isPublicEndpoint(error.config?.url) &&
+      !isHandlingUnauthorized
+    ) {
+      isHandlingUnauthorized = true;
+      try {
+        await endSession();
+        router.replace("/(auth)/login");
+      } finally {
+        isHandlingUnauthorized = false;
+      }
     }
 
     return Promise.reject(error);

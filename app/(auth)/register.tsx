@@ -22,49 +22,48 @@ import {
   StepHeader,
 } from "@/components/ui";
 import { useRegisterAuth } from "@/src/api/hooks/useRegisterAuth";
+import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
 import { getApiErrorMessage } from "@/src/api/errors";
 import { isValidPlate, normalizePlate, onlyDigits } from "@/src/utils/normalize";
-import { MOCK_MODE, MOCK_REGISTER } from "@/src/mock/config";
+import { PASSWORD_HINT, validatePassword } from "@/src/utils/password";
 
 const TOTAL_STEPS = 3;
-const MIN_PASSWORD = 8;
 
 export default function RegisterScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { mutateAsync: register, isPending } = useRegisterAuth();
+  const { mutateAsync: register, isPending: isRegistering } = useRegisterAuth();
+  const { mutateAsync: login, isPending: isLoggingIn } = useLoginAuth();
+  const isPending = isRegistering || isLoggingIn;
 
   const [currentStep, setCurrentStep] = useState(1);
-  const [termsAccepted, setTermsAccepted] = useState(MOCK_MODE);
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
-  const [accountData, setAccountData] = useState(
-    MOCK_MODE
-      ? { ...MOCK_REGISTER.account }
-      : { email: "", password: "", confirmPassword: "" },
-  );
+  const [accountData, setAccountData] = useState({
+    email: "",
+    password: "",
+    confirmPassword: "",
+  });
 
-  const [personalData, setPersonalData] = useState(
-    MOCK_MODE
-      ? { ...MOCK_REGISTER.personal }
-      : {
-          name: "",
-          phoneNumber: "",
-          customerTaxId: "",
-          postalCode: "",
-          street: "",
-          number: "",
-          additionalInfo: "",
-          neighborhood: "",
-          city: "",
-          state: "",
-        },
-  );
+  const [personalData, setPersonalData] = useState({
+    name: "",
+    phoneNumber: "",
+    customerTaxId: "",
+    postalCode: "",
+    street: "",
+    number: "",
+    additionalInfo: "",
+    neighborhood: "",
+    city: "",
+    state: "",
+  });
 
-  const [vehicleData, setVehicleData] = useState(
-    MOCK_MODE
-      ? { ...MOCK_REGISTER.vehicle }
-      : { licensePlate: "", brand: "", model: "", year: "" },
-  );
+  const [vehicleData, setVehicleData] = useState({
+    licensePlate: "",
+    brand: "",
+    model: "",
+    year: "",
+  });
 
   const setAccount = (key: keyof typeof accountData) => (text: string) =>
     setAccountData((prev) => ({ ...prev, [key]: text }));
@@ -79,8 +78,13 @@ export default function RegisterScreen() {
       Alert.alert("Campos obrigatórios", "Preencha e-mail e senha.");
       return false;
     }
-    if (d.password.length < MIN_PASSWORD) {
-      Alert.alert("Senha curta", `A senha precisa de no mínimo ${MIN_PASSWORD} caracteres.`);
+    if (!d.email.trim().includes("@")) {
+      Alert.alert("E-mail inválido", "Informe um e-mail válido.");
+      return false;
+    }
+    const passwordError = validatePassword(d.password);
+    if (passwordError) {
+      Alert.alert("Senha inválida", passwordError);
       return false;
     }
     if (d.password !== d.confirmPassword) {
@@ -97,12 +101,12 @@ export default function RegisterScreen() {
   const validatePersonal = () => {
     const d = personalData;
     if (!d.name.trim() || !d.phoneNumber.trim() || !d.customerTaxId.trim()) {
-      Alert.alert("Campos obrigatórios", "Preencha nome, celular e CPF ou CNPJ.");
+      Alert.alert("Campos obrigatórios", "Preencha nome, celular e CPF.");
       return false;
     }
-    const taxIdDigits = onlyDigits(d.customerTaxId);
-    if (taxIdDigits.length !== 11 && taxIdDigits.length !== 14) {
-      Alert.alert("CPF ou CNPJ inválido", "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).");
+    // O backend aceita somente CPF (11 dígitos); CNPJ é rejeitado.
+    if (onlyDigits(d.customerTaxId).length !== 11) {
+      Alert.alert("CPF inválido", "Informe um CPF com 11 dígitos.");
       return false;
     }
     const phoneDigits = onlyDigits(d.phoneNumber);
@@ -160,13 +164,14 @@ export default function RegisterScreen() {
     if (!validateVehicle()) return;
 
     const plate = normalizePlate(vehicleData.licensePlate);
+    const email = accountData.email.trim();
     try {
       await register({
         name: personalData.name.trim(),
-        email: accountData.email.trim(),
+        email,
         password: accountData.password,
         phoneNumber: onlyDigits(personalData.phoneNumber),
-        // CPF/CNPJ sem formatação: o funcionário busca por GET
+        // CPF só com dígitos: o funcionário busca por GET
         // /customers/pending-approval?taxId=<somente dígitos>.
         taxId: onlyDigits(personalData.customerTaxId),
         vehicle: {
@@ -185,25 +190,32 @@ export default function RegisterScreen() {
           state: personalData.state.trim().toUpperCase(),
         },
       });
-
-      // Sem sessão ainda: a tela de pendente mostra a placa e o carro
-      // informados aqui ("INFORME NA LOJA").
-      router.replace({
-        pathname: "/(auth)/pending-approval",
-        params: {
-          plate,
-          car: [vehicleData.brand.trim(), vehicleData.model.trim(), vehicleData.year.trim()]
-            .filter(Boolean)
-            .join(" "),
-          name: personalData.name.trim(),
-        },
-      });
-    } catch (error: any) {
+    } catch (error) {
       Alert.alert(
         "Erro no cadastro",
         getApiErrorMessage(error, "Não foi possível concluir o cadastro."),
       );
+      return;
     }
+
+    // Conta pendente já faz login (200 com isActive=false) e o token permite
+    // consultar GET /customers/me: a tela de pendente verifica a aprovação.
+    try {
+      await login({ email, password: accountData.password });
+    } catch {
+      // Sem sessão a tela de pendente ainda mostra a placa informada aqui;
+      // o motorista entra depois pelo login.
+    }
+    router.replace({
+      pathname: "/(auth)/pending-approval",
+      params: {
+        plate,
+        car: [vehicleData.brand.trim(), vehicleData.model.trim(), vehicleData.year.trim()]
+          .filter(Boolean)
+          .join(" "),
+        name: personalData.name.trim(),
+      },
+    });
   };
 
   const handleNext = () => {
@@ -245,7 +257,7 @@ export default function RegisterScreen() {
         />
         <Field
           label="Senha"
-          hint={`Mínimo de ${MIN_PASSWORD} caracteres.`}
+          hint={PASSWORD_HINT}
           value={accountData.password}
           onChangeText={setAccount("password")}
           secureTextEntry
@@ -300,8 +312,8 @@ export default function RegisterScreen() {
           editable={!isPending}
         />
         <Field
-          label="CPF ou CNPJ"
-          hint="Aceita CPF ou CNPJ."
+          label="CPF"
+          placeholder="000.000.000-00"
           value={personalData.customerTaxId}
           onChangeText={setPersonal("customerTaxId")}
           keyboardType="number-pad"

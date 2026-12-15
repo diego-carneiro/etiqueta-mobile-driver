@@ -21,13 +21,13 @@ export type CustomerRegisterAddress = {
 };
 
 /**
- * CustomerCreateDTO (POST /customers)
+ * CustomerCreateDTO (POST /customers) — público.
  *
- * `taxId` deve ir SEM formatação (apenas dígitos): a busca do funcionário em
- * GET /customers/pending-approval?taxId= usa o CPF sem formatação. Um CPF
- * salvo com pontos/hífen nunca é encontrado e o cliente fica sem aprovação.
- * `customerTaxId` é um alias write-only do mesmo campo; enviamos os dois com
- * o mesmo valor por compatibilidade.
+ * - `taxId`: somente CPF (11 dígitos); CNPJ é rejeitado. Enviamos só dígitos.
+ *   `customerTaxId` é um alias write-only do mesmo campo; enviamos os dois.
+ * - `password`: mín. 8, com maiúscula, minúscula e número (PasswordPolicies).
+ * - Erros de duplicidade chegam como string: "E-mail already registered.",
+ *   "TaxId already registered.".
  */
 export type CustomerRegisterParams = {
   name: string; // máx. 200
@@ -42,7 +42,7 @@ export type CustomerRegisterParams = {
 export const registerCustomer = async (
   params: CustomerRegisterParams,
 ): Promise<Customer> => {
-  const { data } = await api.post("/customers", {
+  const { data } = await api.post<Customer>("/customers", {
     ...params,
     customerTaxId: params.taxId,
   });

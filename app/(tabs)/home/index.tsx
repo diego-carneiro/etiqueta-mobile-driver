@@ -11,6 +11,7 @@ import { useRouter } from "expo-router";
 import { Colors, Fonts } from "@/src/constants/Styles";
 import {
   Card,
+  ErrorState,
   ICONS,
   Icon,
   InkPillRow,
@@ -18,10 +19,13 @@ import {
   SectionLabel,
   StatusTroca,
   TopBar,
+  pullToRefresh,
   useScrolled,
 } from "@/components/ui";
 import { authStorage } from "@/src/api/authStorage";
 import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
+import { useRefreshByUser } from "@/src/api/hooks/useRefreshByUser";
+import { getApiErrorMessage } from "@/src/api/errors";
 import { ApprovalStatus } from "@/src/api/types/enums";
 import {
   findLabelItem,
@@ -45,7 +49,9 @@ export default function HomeScreen() {
   const router = useRouter();
   const { scrolled, ...scrollProps } = useScrolled();
   const [username, setUsername] = useState("");
-  const { data: customer, isLoading } = useCurrentCustomer();
+  const { data: customer, isLoading, isError, error, refetch, isRefetching } =
+    useCurrentCustomer();
+  const { isRefetchingByUser, refetchByUser } = useRefreshByUser(refetch);
 
   useEffect(() => {
     authStorage.getUsername().then((stored) => {
@@ -84,6 +90,7 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={pullToRefresh(isRefetchingByUser, refetchByUser)}
         {...scrollProps}
       >
 
@@ -91,6 +98,12 @@ export default function HomeScreen() {
           <View style={styles.centered}>
             <ActivityIndicator color={Colors.primary} size="large" />
           </View>
+        ) : isError && !customer ? (
+          <ErrorState
+            message={getApiErrorMessage(error, "Não foi possível carregar seus dados.")}
+            onRetry={() => refetch()}
+            retrying={isRefetching}
+          />
         ) : !vehicle ? (
           <Card radius={18} style={styles.emptyCard}>
             <Placa placa="———————" pequena vazia />

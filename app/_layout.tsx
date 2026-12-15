@@ -18,7 +18,6 @@ import { queryClient } from "../src/api/queryClient";
 import { authStorage } from "../src/api/authStorage";
 import { ApprovalStatus } from "../src/api/types/enums";
 import Splash from "./Splash";
-import { MockBadge } from "../src/mock/MockBadge";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -59,6 +58,7 @@ export default function RootLayout() {
 
     async function syncAuthWithRoute() {
       try {
+        // getToken() já descarta a sessão se o token tiver expirado.
         const token = await authStorage.getToken();
         const isAuthenticated = !!token;
         const inAuthGroup = segments[0] === "(auth)";
@@ -118,7 +118,6 @@ export default function RootLayout() {
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>
-        <MockBadge />
       </QueryClientProvider>
     </View>
   );

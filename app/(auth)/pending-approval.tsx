@@ -1,16 +1,13 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
 import { Colors, Fonts } from "@/src/constants/Styles";
 import { Button, Card, Logo, Placa, ScreenTitle, SectionLabel } from "@/components/ui";
 import { authStorage } from "@/src/api/authStorage";
-import {
-  getCurrentCustomer,
-  type Customer,
-} from "@/src/api/services/customerService";
+import { endSession } from "@/src/api/axios";
+import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
 import { ApprovalStatus, parseApprovalStatus } from "@/src/api/types/enums";
 import { getApiErrorMessage } from "@/src/api/errors";
 import { getMainVehicle, getVehicleName } from "@/src/utils/vehicleMaintenance";
@@ -22,61 +19,78 @@ const STEPS = [
   "A loja confere seus dados e aprova na hora.",
 ];
 
+/** Enquanto aguarda aprovação, consulta GET /customers/me a cada 30 s. */
+const POLL_INTERVAL_MS = 30 * 1000;
+
 export default function PendingApprovalScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
   // Vindos do cadastro, quando ainda não há sessão.
   const params = useLocalSearchParams<{ plate?: string; car?: string; name?: string }>();
-  const [hasSession, setHasSession] = useState(false);
-  const [isChecking, setIsChecking] = useState(false);
-  const [status, setStatus] = useState<ApprovalStatus | null>(null);
-  const [customer, setCustomer] = useState<Customer | null>(null);
+  const [hasSession, setHasSession] = useState<boolean | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
-
-  const checkStatus = useCallback(
-    async (manual = false) => {
-      const token = await authStorage.getToken();
-      setHasSession(!!token);
-      if (!token) return;
-
-      setIsChecking(true);
-      setFeedback(null);
-      try {
-        const data = await getCurrentCustomer();
-        setCustomer(data);
-        const current = parseApprovalStatus(data.approvalStatus, data.approvalStatusDescription);
-        setStatus(current);
-        await authStorage.setApproval(data.approvalStatus, data.approvalStatusDescription);
-
-        if (current === ApprovalStatus.Approved) {
-          queryClient.setQueryData(["customerMe"], data);
-          // Item 3 (Correções V1): avisa "Cliente aprovado" e guarda a data.
-          notifyClientApproved(data.id);
-          router.replace("/(tabs)/home");
-          return;
-        }
-        if (current === ApprovalStatus.WaitingApproval && manual) {
-          setFeedback("Seu cadastro ainda aguarda aprovação.");
-        }
-      } catch (error: any) {
-        setFeedback(getApiErrorMessage(error, "Não foi possível verificar o status agora."));
-      } finally {
-        setIsChecking(false);
-      }
-    },
-    [queryClient, router],
-  );
+  const handledApproval = useRef(false);
 
   useEffect(() => {
-    checkStatus();
-  }, [checkStatus]);
+    authStorage.getToken().then((token) => setHasSession(!!token));
+  }, []);
+
+  const {
+    data: customer,
+    error,
+    isFetching,
+    refetch,
+  } = useCurrentCustomer({
+    enabled: hasSession === true,
+    // O polling só roda com o app em primeiro plano (focusManager).
+    refetchInterval: (data) =>
+      parseApprovalStatus(data?.approvalStatus, data?.approvalStatusDescription) ===
+      ApprovalStatus.WaitingApproval || !data
+        ? POLL_INTERVAL_MS
+        : false,
+  });
+
+  const status = customer
+    ? parseApprovalStatus(customer.approvalStatus, customer.approvalStatusDescription)
+    : null;
+
+  useEffect(() => {
+    if (!customer) return;
+    authStorage.setApproval(customer.approvalStatus, customer.approvalStatusDescription);
+
+    if (status === ApprovalStatus.Approved && !handledApproval.current) {
+      handledApproval.current = true;
+      // Item 3 (Correções V1): avisa "Cliente aprovado" e guarda a data.
+      notifyClientApproved(customer.id);
+      router.replace("/(tabs)/home");
+    }
+  }, [customer, status, router]);
+
+  const checkStatus = async () => {
+    setFeedback(null);
+    const result = await refetch();
+    if (result.error) {
+      setFeedback(getApiErrorMessage(result.error, "Não foi possível verificar o status agora."));
+      return;
+    }
+    const current = parseApprovalStatus(
+      result.data?.approvalStatus,
+      result.data?.approvalStatusDescription,
+    );
+    if (current === ApprovalStatus.WaitingApproval) {
+      setFeedback("Seu cadastro ainda aguarda aprovação.");
+    }
+  };
 
   const handleBackToLogin = async () => {
-    await authStorage.clear();
-    queryClient.clear();
+    await endSession();
     router.replace("/(auth)/login");
   };
+
+  const errorMessage =
+    !feedback && error && !customer
+      ? getApiErrorMessage(error, "Não foi possível verificar o status agora.")
+      : null;
 
   const isRejected = status === ApprovalStatus.Rejected;
   const vehicle = getMainVehicle(customer);
@@ -140,14 +154,16 @@ export default function PendingApprovalScreen() {
           </View>
         )}
 
-        {!!feedback && <Text style={styles.feedback}>{feedback}</Text>}
+        {!!(feedback || errorMessage) && (
+          <Text style={styles.feedback}>{feedback || errorMessage}</Text>
+        )}
 
         <View style={styles.actions}>
           {hasSession && !isRejected && (
             <Button
               title="Verificar aprovação"
-              onPress={() => checkStatus(true)}
-              loading={isChecking}
+              onPress={checkStatus}
+              loading={isFetching}
             />
           )}
           <Button
