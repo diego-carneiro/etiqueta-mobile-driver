@@ -27,6 +27,8 @@ export interface Customer {
   id: string;
   name: string | null;
   email: string | null;
+  /** CPF (somente dígitos). Imutável: não existe em CustomerUpdateDTO. */
+  taxId: string | null;
   phoneNumber: string | null;
   isActive: boolean;
   approvalStatus: ApprovalStatus;

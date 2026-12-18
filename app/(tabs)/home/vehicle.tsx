@@ -24,17 +24,20 @@ import {
   getVehicleName,
 } from "@/src/utils/vehicleMaintenance";
 
-/** Os 8 itens de manutenção, na ordem e com os nomes do canvas. */
-const MAINTENANCE_ITEMS = [
-  "Óleo motor",
-  "Filtro óleo motor",
-  "Filtro de ar",
-  "Filtro combustível",
-  "Filtro cabine",
-  "Óleo câmbio",
-  "Arrefecimento",
-  "Óleo de freio",
-];
+import {
+  getMaintenanceType,
+  isLabelItemExpired,
+  MAINTENANCE_ITEM_LABELS,
+  MaintenanceItemType,
+  VEHICLE_SCREEN_ITEMS,
+} from "@/src/utils/maintenanceItems";
+
+/** Situação de cada item na última etiqueta ("Etiqueta atual" do canvas). */
+const ITEM_STATUS = {
+  changed: { text: "Trocado", color: Colors.primary },
+  expired: { text: "Vencido", color: Colors.statusUrgent },
+  none: { text: "—", color: Colors.textSecondary },
+} as const;
 
 export default function VehicleScreen() {
   const router = useRouter();
@@ -46,7 +49,18 @@ export default function VehicleScreen() {
 
   const vehicle =
     customer?.vehicles?.find((v) => v.id === vehicleId) ?? getMainVehicle(customer);
-  const motorOil = findLabelItem(getLatestLabel(vehicle), "óleo motor");
+  const latest = getLatestLabel(vehicle);
+  const motorOil = findLabelItem(latest, MaintenanceItemType.EngineOil);
+  const applied = latest?.itemsApplied ?? [];
+  // Os 8 itens do canvas + qualquer outro tipo que a loja tenha aplicado.
+  const extraTypes = applied
+    .map(getMaintenanceType)
+    .filter((t): t is MaintenanceItemType => !!t && !VEHICLE_SCREEN_ITEMS.includes(t));
+  const items = [...VEHICLE_SCREEN_ITEMS, ...new Set(extraTypes)].map((type) => {
+    const item = applied.find((i) => getMaintenanceType(i) === type);
+    const status = !item ? ITEM_STATUS.none : isLabelItemExpired(item) ? ITEM_STATUS.expired : ITEM_STATUS.changed;
+    return { type, label: MAINTENANCE_ITEM_LABELS[type], status };
+  });
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -99,12 +113,16 @@ export default function VehicleScreen() {
             <View style={{ gap: 8 }}>
               <SectionLabel>ITENS DE MANUTENÇÃO</SectionLabel>
               <Card radius={20} style={styles.list}>
-                {MAINTENANCE_ITEMS.map((item, index) => (
+                {items.map((item, index) => (
                   <View
-                    key={item}
+                    key={item.type}
                     style={[styles.item, index > 0 && styles.itemDivider]}
+                    accessibilityLabel={`${item.label}: ${item.status.text === "—" ? "sem troca na última etiqueta" : item.status.text}`}
                   >
-                    <Text style={styles.itemText}>{item}</Text>
+                    <Text style={styles.itemText}>{item.label}</Text>
+                    <Text style={[styles.itemStatus, { color: item.status.color }]}>
+                      {item.status.text}
+                    </Text>
                   </View>
                 ))}
               </Card>
@@ -158,7 +176,10 @@ const styles = StyleSheet.create({
   },
   item: {
     minHeight: 46,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
     paddingHorizontal: 16,
   },
   itemDivider: {
@@ -166,8 +187,13 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.border,
   },
   itemText: {
+    flex: 1,
     fontFamily: Fonts.semibold,
     fontSize: 15,
     color: Colors.ink,
+  },
+  itemStatus: {
+    fontFamily: Fonts.bold,
+    fontSize: 14,
   },
 });

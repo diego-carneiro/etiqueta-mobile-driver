@@ -1,30 +1,52 @@
 import { isAxiosError } from "axios";
 
+/** Separador flexível: casa "E-mail already", "EMAIL_ALREADY" etc. */
+const _ = "[\\s_-]*";
+const rx = (...words: string[]) => new RegExp(words.join(_), "i");
+
 /**
- * Mensagens conhecidas do backend (em inglês) → texto para o motorista.
- * A comparação é por trecho, sem diferenciar maiúsculas.
+ * Erros conhecidos do backend → texto para o motorista. Cada regra é testada
+ * contra o `errorCode` (ex.: "INVALID_OR_EXPIRED_RECOVERY_CODE") e contra as
+ * mensagens em inglês, porque a API não publica um catálogo de códigos.
  */
-const KNOWN_MESSAGES: [RegExp, string][] = [
-  [/user not found/i, "E-mail ou senha inválidos."],
-  [/invalid (e-?mail|password|credentials)/i, "E-mail ou senha inválidos."],
-  [/e-?mail already registered/i, "Este e-mail já está cadastrado."],
-  [/tax ?id already registered/i, "Este CPF já está cadastrado."],
-  [/cpf must have exactly 11 digits/i, "Informe um CPF com 11 dígitos."],
-  [/invalid or expired recovery code/i, "Código inválido ou expirado. Peça um novo código."],
+const KNOWN_ERRORS: [RegExp, string][] = [
+  [rx("invalid", "credentials"), "E-mail ou senha inválidos."],
+  [rx("e", "?mail", "or", "password", "is", "incorrect"), "E-mail ou senha inválidos."],
+  [rx("user", "not", "found"), "E-mail ou senha inválidos."],
+  [rx("e", "?mail", "and", "password", "are", "required"), "Informe e-mail e senha."],
+  [rx("e", "?mail", "already", "registered"), "Este e-mail já está cadastrado."],
+  [rx("tax", "?id", "already", "registered"), "Este CPF já está cadastrado."],
+  [rx("cpf", "must", "have", "exactly", "11", "digits"), "Informe um CPF com 11 dígitos."],
+  [rx("invalid", "or", "expired", "recovery", "code"), "Código inválido ou expirado. Peça um novo código."],
+  [rx("license", "plate", "already"), "Esta placa já está cadastrada."],
   [/deactivated/i, "Esta conta foi desativada. Fale com o suporte."],
+  [rx("cannot", "be", "null", "or", "empty"), "Preencha todos os campos obrigatórios."],
   [/reject/i, "Seu cadastro não foi aprovado. Procure uma loja parceira."],
 ];
 
-const translate = (message: string) =>
-  KNOWN_MESSAGES.find(([pattern]) => pattern.test(message))?.[1] ?? message;
+const translate = (...candidates: (string | null | undefined)[]) => {
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const hit = KNOWN_ERRORS.find(([pattern]) => pattern.test(candidate));
+    if (hit) return hit[1];
+  }
+  return null;
+};
+
+const asStrings = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : value && typeof value === "object" ? Object.values(value) : [])
+    .flat()
+    .filter((msg): msg is string => typeof msg === "string" && !!msg.trim())
+    .map((msg) => msg.trim());
 
 /**
  * Extrai uma mensagem legível de um erro do axios.
  *
- * O backend (ASP.NET) responde erros em formatos diferentes:
- *  - string pura (ex.: "Invalid or expired recovery code.") — o mais comum
- *  - corpo vazio (falhas de model binding)
+ * Formatos que o backend usa:
+ *  - envelope atual: { message, errorCode?, errors: ["..."] }
+ *  - string pura (versões anteriores): "Invalid or expired recovery code."
  *  - ProblemDetails: { title, detail, errors: { Campo: ["msg"] } }
+ *  - corpo vazio (falhas de model binding)
  */
 export const getApiErrorMessage = (error: unknown, fallback: string): string => {
   if (!isAxiosError(error)) {
@@ -45,23 +67,18 @@ export const getApiErrorMessage = (error: unknown, fallback: string): string => 
   }
 
   if (typeof data === "string" && data.trim()) {
-    return translate(data.trim());
+    return translate(data) ?? data.trim();
   }
 
   if (data && typeof data === "object") {
-    if (data.errors && typeof data.errors === "object") {
-      const messages = Object.values(data.errors as Record<string, unknown>)
-        .flat()
-        .filter((msg): msg is string => typeof msg === "string" && !!msg.trim());
-      if (messages.length) {
-        return messages.map(translate).join("\n");
-      }
-    }
-
-    const message = data.message ?? data.detail ?? data.title;
-    if (typeof message === "string" && message.trim()) {
-      return translate(message.trim());
-    }
+    const messages = asStrings((data as any).errors);
+    const message = [(data as any).message, (data as any).detail, (data as any).title].find(
+      (m): m is string => typeof m === "string" && !!m.trim(),
+    );
+    const known = translate((data as any).errorCode, ...messages, message);
+    if (known) return known;
+    if (messages.length) return messages.join("\n");
+    if (message) return message.trim();
   }
 
   if (status >= 500) {
@@ -69,6 +86,12 @@ export const getApiErrorMessage = (error: unknown, fallback: string): string => 
   }
 
   return fallback;
+};
+
+/** `errorCode` do envelope de erro (ex.: "INVALID_OR_EXPIRED_RECOVERY_CODE"). */
+export const getApiErrorCode = (error: unknown): string | undefined => {
+  const code = isAxiosError(error) ? (error.response?.data as any)?.errorCode : undefined;
+  return typeof code === "string" ? code : undefined;
 };
 
 export const getApiErrorStatus = (error: unknown) =>

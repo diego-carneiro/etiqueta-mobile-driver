@@ -34,6 +34,7 @@ import {
   getNextChange,
   getVehicleName,
 } from "@/src/utils/vehicleMaintenance";
+import { MaintenanceItemType } from "@/src/utils/maintenanceItems";
 
 /** Mensagem abaixo do anel (C07, regra por dias restantes). */
 const getMessage = (days: number | null, pending: boolean) => {
@@ -65,7 +66,7 @@ export default function HomeScreen() {
 
   const vehicle = getMainVehicle(customer);
   const { latest, days, date, km } = getNextChange(vehicle);
-  const motorOil = findLabelItem(latest, "óleo motor");
+  const motorOil = findLabelItem(latest, MaintenanceItemType.EngineOil);
   const pending =
     !!vehicle && vehicle.approvalStatus === ApprovalStatus.WaitingApproval;
   const vehicleName = getVehicleName(vehicle);

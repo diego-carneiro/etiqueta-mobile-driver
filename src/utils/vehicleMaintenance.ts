@@ -1,6 +1,11 @@
 import type { Customer } from "@/src/api/services/customerService";
 import type { Vehicle } from "@/src/api/services/carsService";
 import type { Label, LabelItem } from "@/src/api/services/labelsService";
+import {
+  getMaintenanceLabel,
+  getMaintenanceType,
+  MaintenanceItemType,
+} from "./maintenanceItems";
 
 /**
  * Campos DateTime não-nulos do backend (.NET) chegam como
@@ -16,13 +21,6 @@ export const parseApiDate = (dateString?: string | null): Date | null => {
   }
   return date;
 };
-
-const normalizeText = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
 
 export const getMainVehicle = (
   customer?: Customer | null,
@@ -65,13 +63,12 @@ export const getDaysUntil = (dateString?: string | null): number | null => {
   return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 };
 
+/** Item de um tipo (ex.: óleo do motor) aplicado na etiqueta. */
 export const findLabelItem = (
   label: Label | undefined,
-  matcher: string,
+  type: MaintenanceItemType,
 ): LabelItem | undefined =>
-  label?.itemsApplied?.find((item) =>
-    normalizeText(item.maintenanceTypeName ?? "").includes(normalizeText(matcher)),
-  );
+  label?.itemsApplied?.find((item) => getMaintenanceType(item) === type);
 
 export const formatDate = (dateString?: string | null): string => {
   const date = parseApiDate(dateString);
@@ -98,8 +95,8 @@ export const getVehicleName = (vehicle?: Vehicle | null): string =>
  * vira "Óleo 5W-30 sintético"; os demais usam o nome do item.
  */
 export const describeLabelItem = (item: LabelItem): string => {
-  const name = item.maintenanceTypeName ?? "";
-  if (normalizeText(name).includes("oleo motor")) {
+  const name = getMaintenanceLabel(item);
+  if (getMaintenanceType(item) === MaintenanceItemType.EngineOil) {
     const parts = [item.viscosity, item.composition?.toLowerCase()].filter(Boolean);
     return parts.length ? `Óleo ${parts.join(" ")}` : name;
   }

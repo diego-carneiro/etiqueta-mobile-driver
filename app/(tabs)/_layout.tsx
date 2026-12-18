@@ -92,6 +92,7 @@ export default function TabLayout() {
       <Tabs.Screen name="history" options={{ title: "Histórico" }} />
       <Tabs.Screen name="profile" options={{ title: "Perfil" }} />
       <Tabs.Screen name="termsOfUse" options={{ href: null }} />
+      <Tabs.Screen name="account" options={{ href: null }} />
     </Tabs>
   );
 }

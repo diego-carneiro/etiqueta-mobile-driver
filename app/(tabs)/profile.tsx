@@ -4,6 +4,7 @@ import {
   Alert,
   Animated,
   Image,
+  Linking,
   Modal,
   ScrollView,
   StyleSheet,
@@ -37,6 +38,8 @@ import {
   useUploadCustomerProfilePhoto,
 } from "@/src/api/hooks/useCustomer";
 import { useRefreshByUser } from "@/src/api/hooks/useRefreshByUser";
+import { useSupportContact } from "@/src/api/hooks/useSupportContact";
+import { formatPhone, onlyDigits } from "@/src/utils/normalize";
 import { API_BASE_URL, endSession } from "@/src/api/axios";
 import { getCustomerProfilePhotoUrl } from "@/src/api/services/customerService";
 import { getApiErrorMessage } from "@/src/api/errors";
@@ -68,6 +71,8 @@ export default function ProfileScreen() {
   const { mutateAsync: deleteAccount, isPending: isDeletingAccount } = useDeleteAccount();
   const { data: customer, refetch } = useCurrentCustomer();
   const { isRefetchingByUser, refetchByUser } = useRefreshByUser(refetch);
+  const { data: support } = useSupportContact();
+  const supportPhone = onlyDigits(support?.phoneNumber ?? "");
   const resolvedCustomerId = customer?.id ?? customerId;
 
   const mainVehicle = getMainVehicle(customer);
@@ -127,6 +132,23 @@ export default function ProfileScreen() {
     } catch (error) {
       console.error("Erro ao fazer logout:", error);
     }
+  };
+
+  const handleOpenAccount = () => {
+    setShowMenu(false);
+    router.push("/account");
+  };
+
+  /** Telefone de GET /systemSettings/supportContact. */
+  const handleSupport = () => {
+    setShowMenu(false);
+    if (!supportPhone) return;
+    const intl = supportPhone.length <= 11 ? `55${supportPhone}` : supportPhone;
+    Alert.alert("Falar com o suporte", formatPhone(supportPhone), [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Ligar", onPress: () => Linking.openURL(`tel:${supportPhone}`) },
+      { text: "WhatsApp", onPress: () => Linking.openURL(`https://wa.me/${intl}`) },
+    ]);
   };
 
   const handleOpenTerms = () => {
@@ -360,7 +382,15 @@ export default function ProfileScreen() {
       <Modal visible={showMenu} transparent animationType="fade" onRequestClose={() => setShowMenu(false)}>
         <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setShowMenu(false)}>
           <View style={[styles.menu, { top: insets.top + 12 + 58 }]}>
-            <TouchableOpacity style={styles.menuItem} onPress={handleOpenTerms}>
+            <TouchableOpacity style={styles.menuItem} onPress={handleOpenAccount}>
+              <Text style={styles.rowText}>Meus dados</Text>
+            </TouchableOpacity>
+            {!!supportPhone && (
+              <TouchableOpacity style={[styles.menuItem, styles.rowDivider]} onPress={handleSupport}>
+                <Text style={styles.rowText}>Falar com o suporte</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={[styles.menuItem, styles.rowDivider]} onPress={handleOpenTerms}>
               <Text style={styles.rowText}>Termos de uso</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.menuItem, styles.rowDivider]} onPress={handleLogoutPress}>

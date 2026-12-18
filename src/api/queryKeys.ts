@@ -7,4 +7,5 @@ export const queryKeys = {
     all: ["customer"] as const,
     me: () => [...queryKeys.customer.all, "me"] as const,
   },
+  supportContact: () => ["systemSettings", "supportContact"] as const,
 };
