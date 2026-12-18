@@ -14,6 +14,7 @@ import { Button, Card, Field, FormScrollView, Logo, ScreenTitle, TextLink } from
 import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
 import { isApproved } from "@/src/api/types/enums";
 import { getApiErrorMessage, getApiErrorStatus } from "@/src/api/errors";
+import { notifyClientApproved } from "@/src/notifications/approval";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -32,6 +33,10 @@ export default function LoginScreen() {
       const data = await login({ email: email.trim(), password });
 
       if (isApproved(data.approvalStatus, data.approvalStatusDescription)) {
+        // Item 3 (Correções V1): se a loja aprovou com o app fechado, o
+        // cliente entra direto no C07 sem passar pelo C06. Avisa "Cliente
+        // aprovado" e guarda a data aqui (só uma vez por cliente).
+        void notifyClientApproved(data.id);
         router.replace("/(tabs)/home");
       } else {
         router.replace("/(auth)/pending-approval");
