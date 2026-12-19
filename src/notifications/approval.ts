@@ -5,6 +5,9 @@
  * (pendente) e abre o Início (C07). Nesse momento o celular mostra a
  * notificação "Cliente aprovado" e o app guarda a data: é o dia em que o
  * cliente começou a usar o app.
+ *
+ * A data oficial vem do backend (`approvalDate` em GET /customers/me); a
+ * cópia local só serve para o aviso aparecer uma única vez por cliente.
  */
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -13,6 +16,11 @@ import { Colors } from "@/src/constants/Styles";
 
 const CHANNEL_ID = "cadastro";
 const APPROVED_AT_KEY = "clientApprovedAt";
+/**
+ * Aprovação mais antiga que isso não gera aviso: o cliente já usava o app
+ * (ex.: aprovado antes desta versão, ou reinstalou o app).
+ */
+const NOTIFY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Mostra a notificação mesmo com o app aberto (é o caso do C06 → C07).
 Notifications.setNotificationHandler({
@@ -47,14 +55,32 @@ async function ensurePermission() {
   return asked.granted;
 }
 
+let running: Promise<void> | null = null;
+
 /**
  * Registra a data de aprovação e mostra "Cliente aprovado". Só dispara uma
- * vez por cliente; chamadas seguintes não fazem nada.
+ * vez por cliente; chamadas seguintes não fazem nada. Se o backend informar
+ * uma aprovação antiga (mais de 7 dias), só registra a data, sem aviso.
  */
-export async function notifyClientApproved(customerId?: string | null) {
+export function notifyClientApproved(
+  customerId?: string | null,
+  approvalDate?: string | null,
+) {
+  // Evita aviso duplicado se duas telas chamarem ao mesmo tempo.
+  running ??= notify(customerId, approvalDate).finally(() => {
+    running = null;
+  });
+  return running;
+}
+
+async function notify(customerId?: string | null, approvalDate?: string | null) {
   const key = approvedAtKey(customerId);
   if (await AsyncStorage.getItem(key)) return;
-  await AsyncStorage.setItem(key, new Date().toISOString());
+
+  const approvedAt = approvalDate ? new Date(approvalDate) : null;
+  const known = approvedAt && !Number.isNaN(approvedAt.getTime());
+  await AsyncStorage.setItem(key, (known ? approvedAt : new Date()).toISOString());
+  if (known && Date.now() - approvedAt.getTime() > NOTIFY_WINDOW_MS) return;
 
   try {
     if (Platform.OS === "web" || !(await ensurePermission())) return;

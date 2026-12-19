@@ -11,7 +11,6 @@ import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
 import { ApprovalStatus, parseApprovalStatus } from "@/src/api/types/enums";
 import { getApiErrorMessage } from "@/src/api/errors";
 import { getMainVehicle, getVehicleName } from "@/src/utils/vehicleMaintenance";
-import { notifyClientApproved } from "@/src/notifications/approval";
 
 const STEPS = [
   "Escolha uma loja parceira perto de você.",
@@ -60,8 +59,8 @@ export default function PendingApprovalScreen() {
 
     if (status === ApprovalStatus.Approved && !handledApproval.current) {
       handledApproval.current = true;
-      // Item 3 (Correções V1): avisa "Cliente aprovado" e guarda a data.
-      notifyClientApproved(customer.id);
+      // Item 3 (Correções V1): o aviso "Cliente aprovado" sai no layout das
+      // abas, que lê esta mesma query já aprovada.
       router.replace("/(tabs)/home");
     }
   }, [customer, status, router]);

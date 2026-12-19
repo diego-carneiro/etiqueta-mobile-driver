@@ -33,6 +33,8 @@ export interface Customer {
   isActive: boolean;
   approvalStatus: ApprovalStatus;
   approvalStatusDescription: string | null;
+  /** Data em que a loja aprovou o cadastro (null enquanto pendente). */
+  approvalDate?: string | null;
   hasProfilePhoto: boolean;
   lastCompany?: CustomerLastCompany | null;
   vehicles: CustomerVehicle[] | null;
@@ -85,6 +87,8 @@ export const deleteCustomer = async (customerId: string): Promise<void> => {
 
 /**
  * GET /customers/{customerId}/profile-photo (binário, exige Bearer).
+ * Só o próprio cliente (além de loja/funcionário e admin) lê a foto: outro
+ * cliente recebe 403 e sem foto é 404. O Content-Type é o do arquivo enviado.
  * `version` muda a URL depois de um upload, para o <Image> não reaproveitar
  * a foto antiga do cache.
  */
@@ -110,8 +114,10 @@ export const uploadCustomerProfilePhoto = async ({
   mimeType,
 }: UploadCustomerProfilePhotoParams): Promise<void> => {
   const formData = new FormData();
-  const resolvedFileName = fileName ?? `profile-${Date.now()}.jpg`;
   const resolvedMimeType = mimeType ?? "image/jpeg";
+  // A API devolve a foto com o Content-Type do envio: nome e tipo coerentes.
+  const extension = resolvedMimeType.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
+  const resolvedFileName = fileName ?? `profile-${Date.now()}.${extension}`;
 
   formData.append("photo", {
     uri: imageUri,

@@ -39,7 +39,7 @@ export type Vehicle = {
 /**
  * POST /vehicles — Policy: CustomerOrAdmin. O id do cliente vai no header
  * `customerId` (não no corpo). O veículo nasce WaitingApproval, e
- * `isMain: true` responde 400 se o cliente já tiver um veículo principal.
+ * `isMain: true` passa a ser o principal (o anterior deixa de ser).
  */
 export const createVehicle = async (
   customerId: string,
@@ -54,24 +54,14 @@ export const createVehicle = async (
 /**
  * PUT /vehicles/{vehicleId} — Policy: CustomerOrAdmin. Retorna 204.
  *
- * É SUBSTITUIÇÃO TOTAL: campo omitido vira vazio/false no servidor. Por isso
- * recebe o veículo atual e as mudanças, e sempre envia o objeto completo.
+ * Atualização PARCIAL: só os campos enviados mudam; o que for omitido fica
+ * como está. `isMain: true` troca o veículo principal numa chamada só.
  */
 export const updateVehicle = async (
-  current: Vehicle,
+  vehicleId: string,
   changes: Partial<VehicleParams>,
 ): Promise<void> => {
-  const body: VehicleParams = {
-    licensePlate: current.licensePlate ?? "",
-    brand: current.brand ?? "",
-    model: current.model ?? "",
-    year: current.year,
-    color: current.color,
-    ...(current.fuelType ? { fuelType: current.fuelType } : {}),
-    isMain: current.isMain,
-    ...changes,
-  };
-  await api.put(`/vehicles/${current.id}`, body);
+  await api.put(`/vehicles/${vehicleId}`, changes);
 };
 
 // GET /vehicles/{vehicleId}, GET /vehicles/{licensePlate} e GET /vehicles/lookup

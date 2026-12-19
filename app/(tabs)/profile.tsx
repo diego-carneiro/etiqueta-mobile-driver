@@ -215,8 +215,9 @@ export default function ProfileScreen() {
       await uploadProfilePhoto({
         customerId: resolvedCustomerId,
         imageUri: asset.uri,
-        fileName: asset.fileName ?? `profile-${Date.now()}.jpg`,
-        mimeType: asset.mimeType ?? "image/jpeg",
+        // Sem nome/tipo do seletor, o serviço gera o nome pelo tipo.
+        fileName: asset.fileName ?? undefined,
+        mimeType: asset.mimeType ?? undefined,
       });
       setPhotoFailed(false);
       setPhotoVersion(Date.now());

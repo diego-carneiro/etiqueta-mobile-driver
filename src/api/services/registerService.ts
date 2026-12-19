@@ -23,12 +23,14 @@ export type CustomerRegisterAddress = {
 /**
  * CustomerCreateDTO (POST /customers) — público.
  *
- * - `taxId`: é o CPF do motorista (11 dígitos; CNPJ é rejeitado). Enviamos
- *   só dígitos. O alias `customerTaxId` não é usado: `taxId` é o campo oficial.
- *   O CPF é só de escrita: nenhuma resposta da API devolve o taxId do cliente.
+ * - `taxId`: é o CPF do motorista (11 dígitos, com dígito verificador
+ *   conferido pela API; CNPJ é rejeitado). Enviamos só dígitos e o CPF volta
+ *   em `taxId` no GET /customers/me.
  * - `password`: mín. 8, com maiúscula, minúscula e número (PasswordPolicies).
- * - Erros de duplicidade chegam como string: "E-mail already registered.",
- *   "TaxId already registered.".
+ * - A API valida também e-mail, placa (formato e duplicada), ano e
+ *   combustível. Erros vêm no envelope { message, errorCode, errors[] }.
+ * - `vehicle.color` e `vehicle.fuelType` são opcionais e não estão no
+ *   layout aprovado do cadastro (C05), por isso não são enviados.
  */
 export type CustomerRegisterParams = {
   name: string; // máx. 200

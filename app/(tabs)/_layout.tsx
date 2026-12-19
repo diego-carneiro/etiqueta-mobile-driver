@@ -1,9 +1,13 @@
+import { useEffect } from "react";
 import { Tabs } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { Colors, Fonts } from "@/src/constants/Styles";
 import { ICONS, Icon } from "@/components/ui";
+import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
+import { isApproved } from "@/src/api/types/enums";
+import { notifyClientApproved } from "@/src/notifications/approval";
 
 /** Abas visíveis, na ordem do componente "TabCliente" do canvas. */
 const TABS = [
@@ -73,7 +77,25 @@ function TabCliente({ state, navigation }: BottomTabBarProps) {
   );
 }
 
+/**
+ * Correções V1 · item 3: ao entrar no Início já aprovado — vindo do C06 ou
+ * de um login depois que a loja aprovou com o app fechado — avisa "Cliente
+ * aprovado" uma única vez, com a data de aprovação do backend.
+ */
+function useApprovalNotice() {
+  const { data: customer } = useCurrentCustomer();
+  const approved =
+    !!customer && isApproved(customer.approvalStatus, customer.approvalStatusDescription);
+  const customerId = customer?.id;
+  const approvalDate = customer?.approvalDate;
+
+  useEffect(() => {
+    if (approved && customerId) void notifyClientApproved(customerId, approvalDate);
+  }, [approved, customerId, approvalDate]);
+}
+
 export default function TabLayout() {
+  useApprovalNotice();
   return (
     <Tabs
       backBehavior="history"

@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   createVehicle,
   updateVehicle,
-  type Vehicle,
   type VehicleParams,
 } from "../services/carsService";
 import { queryKeys } from "../queryKeys";
@@ -23,18 +22,18 @@ export const useCreateVehicle = () => {
   });
 };
 
-/** PUT é substituição total: passe o veículo atual e só o que muda. */
+/** PUT parcial: envie só o que muda. `isMain: true` troca o principal. */
 export const useUpdateVehicle = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({
-      vehicle,
+      vehicleId,
       changes,
     }: {
-      vehicle: Vehicle;
+      vehicleId: string;
       changes: Partial<VehicleParams>;
-    }) => updateVehicle(vehicle, changes),
+    }) => updateVehicle(vehicleId, changes),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: queryKeys.customer.me() }),
   });
