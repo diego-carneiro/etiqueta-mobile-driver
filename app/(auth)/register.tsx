@@ -23,12 +23,24 @@ import {
 } from "@/components/ui";
 import { useRegisterAuth } from "@/src/api/hooks/useRegisterAuth";
 import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
-import { getApiErrorMessage } from "@/src/api/errors";
+import { getApiErrorCode, getApiErrorMessage, getApiFieldMessages } from "@/src/api/errors";
+import { isApproved } from "@/src/api/types/enums";
 import { isValidPlate, normalizePlate, onlyDigits } from "@/src/utils/normalize";
 import { PASSWORD_HINT, validatePassword } from "@/src/utils/password";
 import { formatCpf, isValidCpf } from "@/src/utils/cpf";
 
 const TOTAL_STEPS = 3;
+
+/** Etapa de cada campo do envelope de erro (`fields[].field`). */
+const stepOfField = (field: string) =>
+  field === "email" || field === "password" ? 1 : field.startsWith("vehicle.") ? 3 : 2;
+
+/** Campo da etapa 2 → caminho no CustomerCreateDTO. */
+const personalPath = (key: string) =>
+  key === "cpf" ? "taxId" : key === "name" || key === "phoneNumber" ? key : `address.${key}`;
+
+const PLATE_TAKEN_MESSAGE =
+  "Esta placa já está cadastrada. Se a loja já registrou o seu carro, use o mesmo celular informado na loja.";
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -64,14 +76,32 @@ export default function RegisterScreen() {
     brand: "",
     model: "",
     year: "",
+    color: "",
   });
 
-  const setAccount = (key: keyof typeof accountData) => (text: string) =>
+  // Erros por campo vindos do backend, pelo caminho do corpo (ex.: "vehicle.year").
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const clearError = (path: string) =>
+    setFieldErrors((prev) => {
+      if (!(path in prev)) return prev;
+      const { [path]: _removed, ...rest } = prev;
+      return rest;
+    });
+
+  const setAccount = (key: keyof typeof accountData) => (text: string) => {
+    clearError(key);
     setAccountData((prev) => ({ ...prev, [key]: text }));
-  const setPersonal = (key: keyof typeof personalData) => (text: string) =>
+  };
+  const setPersonal = (key: keyof typeof personalData) => (text: string) => {
+    clearError(personalPath(key));
     setPersonalData((prev) => ({ ...prev, [key]: text }));
-  const setVehicle = (key: keyof typeof vehicleData) => (text: string) =>
+  };
+  const setVehicle = (key: keyof typeof vehicleData) => (text: string) => {
+    clearError(`vehicle.${key}`);
     setVehicleData((prev) => ({ ...prev, [key]: text }));
+  };
+  const personalError = (key: keyof typeof personalData) => fieldErrors[personalPath(key)];
+  const vehicleError = (key: keyof typeof vehicleData) => fieldErrors[`vehicle.${key}`];
 
   const validateAccount = () => {
     const d = accountData;
@@ -155,8 +185,8 @@ export default function RegisterScreen() {
     }
     const yearValue = Number(d.year.trim());
     const maxYear = new Date().getFullYear() + 1;
-    if (!Number.isInteger(yearValue) || yearValue < 1950 || yearValue > maxYear) {
-      Alert.alert("Ano inválido", `Informe um ano entre 1950 e ${maxYear}.`);
+    if (!Number.isInteger(yearValue) || yearValue < 1900 || yearValue > maxYear) {
+      Alert.alert("Ano inválido", `Informe um ano entre 1900 e ${maxYear}.`);
       return false;
     }
     return true;
@@ -167,6 +197,8 @@ export default function RegisterScreen() {
 
     const plate = normalizePlate(vehicleData.licensePlate);
     const email = accountData.email.trim();
+    const color = vehicleData.color.trim();
+    setFieldErrors({});
     try {
       await register({
         name: personalData.name.trim(),
@@ -180,6 +212,7 @@ export default function RegisterScreen() {
           brand: vehicleData.brand.trim(),
           model: vehicleData.model.trim(),
           year: Number(vehicleData.year.trim()),
+          ...(color ? { color } : {}),
         },
         address: {
           postalCode: onlyDigits(personalData.postalCode),
@@ -192,17 +225,35 @@ export default function RegisterScreen() {
         },
       });
     } catch (error) {
+      // O backend devolve todos os erros juntos; cada um é marcado no seu
+      // campo e o formulário volta para a primeira etapa com erro.
+      const errors = getApiFieldMessages(error);
+      const plateTaken = getApiErrorCode(error) === "LICENSE_PLATE_ALREADY_REGISTERED";
+      if (plateTaken) errors["vehicle.licensePlate"] = PLATE_TAKEN_MESSAGE;
+      const fields = Object.keys(errors);
+      if (fields.length) {
+        setFieldErrors(errors);
+        setCurrentStep(Math.min(...fields.map(stepOfField)));
+      }
       Alert.alert(
-        "Erro no cadastro",
-        getApiErrorMessage(error, "Não foi possível concluir o cadastro."),
+        fields.length ? "Confira os campos" : "Erro no cadastro",
+        plateTaken
+          ? PLATE_TAKEN_MESSAGE
+          : getApiErrorMessage(error, "Não foi possível concluir o cadastro."),
       );
       return;
     }
 
     // Conta pendente já faz login (200 com isActive=false) e o token permite
     // consultar GET /customers/me: a tela de pendente verifica a aprovação.
+    // Quem completou um pré-cadastro da loja (mesma placa e celular) já
+    // nasce aprovado e vai direto para a home.
     try {
-      await login({ email, password: accountData.password });
+      const session = await login({ email, password: accountData.password });
+      if (isApproved(session.approvalStatus, session.approvalStatusDescription)) {
+        router.replace("/(tabs)/home");
+        return;
+      }
     } catch {
       // Sem sessão a tela de pendente ainda mostra a placa informada aqui;
       // o motorista entra depois pelo login.
@@ -251,6 +302,7 @@ export default function RegisterScreen() {
           label="E-mail"
           value={accountData.email}
           onChangeText={setAccount("email")}
+          error={fieldErrors.email}
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="email"
@@ -261,6 +313,7 @@ export default function RegisterScreen() {
           hint={PASSWORD_HINT}
           value={accountData.password}
           onChangeText={setAccount("password")}
+          error={fieldErrors.password}
           secureTextEntry
           autoComplete="new-password"
           editable={!isPending}
@@ -301,6 +354,7 @@ export default function RegisterScreen() {
           label="Nome completo"
           value={personalData.name}
           onChangeText={setPersonal("name")}
+          error={personalError("name")}
           autoComplete="name"
           editable={!isPending}
         />
@@ -308,6 +362,7 @@ export default function RegisterScreen() {
           label="Celular (WhatsApp)"
           value={personalData.phoneNumber}
           onChangeText={setPersonal("phoneNumber")}
+          error={personalError("phoneNumber")}
           keyboardType="phone-pad"
           autoComplete="tel"
           editable={!isPending}
@@ -317,6 +372,7 @@ export default function RegisterScreen() {
           placeholder="000.000.000-00"
           value={personalData.cpf}
           onChangeText={(text) => setPersonal("cpf")(formatCpf(text))}
+          error={personalError("cpf")}
           maxLength={14}
           keyboardType="number-pad"
           editable={!isPending}
@@ -327,6 +383,7 @@ export default function RegisterScreen() {
           label="CEP"
           value={personalData.postalCode}
           onChangeText={setPersonal("postalCode")}
+          error={personalError("postalCode")}
           keyboardType="number-pad"
           autoComplete="postal-code"
           editable={!isPending}
@@ -337,6 +394,7 @@ export default function RegisterScreen() {
             containerStyle={{ flex: 2.2 }}
             value={personalData.street}
             onChangeText={setPersonal("street")}
+          error={personalError("street")}
             autoComplete="street-address"
             editable={!isPending}
           />
@@ -345,6 +403,7 @@ export default function RegisterScreen() {
             containerStyle={{ flex: 1 }}
             value={personalData.number}
             onChangeText={setPersonal("number")}
+          error={personalError("number")}
             keyboardType="number-pad"
             editable={!isPending}
           />
@@ -354,12 +413,14 @@ export default function RegisterScreen() {
           placeholder="Opcional"
           value={personalData.additionalInfo}
           onChangeText={setPersonal("additionalInfo")}
+          error={personalError("additionalInfo")}
           editable={!isPending}
         />
         <Field
           label="Bairro"
           value={personalData.neighborhood}
           onChangeText={setPersonal("neighborhood")}
+          error={personalError("neighborhood")}
           editable={!isPending}
         />
         <View style={styles.row}>
@@ -368,6 +429,7 @@ export default function RegisterScreen() {
             containerStyle={{ flex: 2.2 }}
             value={personalData.city}
             onChangeText={setPersonal("city")}
+          error={personalError("city")}
             editable={!isPending}
           />
           <Field
@@ -375,6 +437,7 @@ export default function RegisterScreen() {
             containerStyle={{ flex: 1 }}
             value={personalData.state}
             onChangeText={setPersonal("state")}
+          error={personalError("state")}
             autoCapitalize="characters"
             maxLength={2}
             editable={!isPending}
@@ -401,6 +464,7 @@ export default function RegisterScreen() {
           hint="Placa nova (Mercosul) ou antiga. Só letras e números."
           value={vehicleData.licensePlate}
           onChangeText={setVehicle("licensePlate")}
+          error={vehicleError("licensePlate")}
           autoCapitalize="characters"
           maxLength={8}
           inputStyle={styles.plateInput}
@@ -412,6 +476,7 @@ export default function RegisterScreen() {
             containerStyle={{ flex: 1 }}
             value={vehicleData.brand}
             onChangeText={setVehicle("brand")}
+          error={vehicleError("brand")}
             editable={!isPending}
           />
           <Field
@@ -419,6 +484,7 @@ export default function RegisterScreen() {
             containerStyle={{ flex: 1 }}
             value={vehicleData.model}
             onChangeText={setVehicle("model")}
+          error={vehicleError("model")}
             editable={!isPending}
           />
         </View>
@@ -427,8 +493,18 @@ export default function RegisterScreen() {
           containerStyle={{ width: "50%" }}
           value={vehicleData.year}
           onChangeText={setVehicle("year")}
+          error={vehicleError("year")}
           keyboardType="number-pad"
           maxLength={4}
+          editable={!isPending}
+        />
+        <Field
+          label="Cor"
+          placeholder="Opcional"
+          value={vehicleData.color}
+          onChangeText={setVehicle("color")}
+          error={vehicleError("color")}
+          maxLength={30}
           editable={!isPending}
         />
       </View>

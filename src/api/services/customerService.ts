@@ -36,6 +36,8 @@ export interface Customer {
   /** Data em que a loja aprovou o cadastro (null enquanto pendente). */
   approvalDate?: string | null;
   hasProfilePhoto: boolean;
+  /** Cadastro feito pela loja e ainda não assumido no app (não loga). */
+  isPreRegistered?: boolean;
   lastCompany?: CustomerLastCompany | null;
   vehicles: CustomerVehicle[] | null;
   address?: CustomerAddress | null;

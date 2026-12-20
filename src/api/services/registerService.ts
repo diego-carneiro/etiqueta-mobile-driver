@@ -7,6 +7,8 @@ export type CustomerRegisterVehicle = {
   brand: string; // máx. 100
   model: string; // máx. 200
   year: number;
+  /** Opcional (máx. 30). */
+  color?: string;
 };
 
 /** AddressCreateDTO */
@@ -28,9 +30,13 @@ export type CustomerRegisterAddress = {
  *   em `taxId` no GET /customers/me.
  * - `password`: mín. 8, com maiúscula, minúscula e número (PasswordPolicies).
  * - A API valida também e-mail, placa (formato e duplicada), ano e
- *   combustível. Erros vêm no envelope { message, errorCode, errors[] }.
- * - `vehicle.color` e `vehicle.fuelType` são opcionais e não estão no
- *   layout aprovado do cadastro (C05), por isso não são enviados.
+ *   combustível, e devolve todos os erros juntos no envelope
+ *   { message, errorCode, errors[], fields[{ field, errorCode, message }] }.
+ * - `vehicle.color` é opcional (liberado no C05). `vehicle.fuelType` não é
+ *   pedido ao motorista: decisão pendente (a loja pode preencher).
+ * - Mesma placa e mesmo celular de um pré-cadastro da loja: a API completa
+ *   esse cadastro (já aprovado) e mantém o carro e as etiquetas. Celular
+ *   diferente: LICENSE_PLATE_ALREADY_REGISTERED.
  */
 export type CustomerRegisterParams = {
   name: string; // máx. 200
