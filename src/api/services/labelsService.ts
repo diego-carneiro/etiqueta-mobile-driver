@@ -5,6 +5,9 @@ export interface LabelItem {
   id: string;
   labelId: string;
   providedServiceId: number;
+  /** MaintenanceItemTypeEnum (mesmo valor de `providedServiceId`). */
+  maintenanceType?: number;
+  /** Nome em português (ex.: "Óleo do motor"). */
   maintenanceTypeName: string | null;
   lastChangeDate: string;
   lastChangeInKm: number;

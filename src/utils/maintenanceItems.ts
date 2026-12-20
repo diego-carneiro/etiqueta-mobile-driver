@@ -3,9 +3,10 @@ import type { LabelItem } from "@/src/api/services/labelsService";
 /**
  * MaintenanceItemTypeEnum (GET /reference-data/enums/maintenanceItemType).
  *
- * A API manda `maintenanceTypeName` em inglês ("Engine Oil"), então o app
- * identifica o item pelo número: `providedServiceId` usa os mesmos valores
- * do enum. O nome em inglês fica como alternativa, caso o id não venha.
+ * O app identifica o item pelo número (`maintenanceType`, ou
+ * `providedServiceId`, que usa os mesmos valores) e mostra os nomes do
+ * canvas. `maintenanceTypeName` (em português, ex.: "Óleo do motor") fica
+ * como alternativa quando o número não vem.
  */
 export enum MaintenanceItemType {
   EngineOil = 1,
@@ -56,12 +57,28 @@ const BY_ENGLISH_NAME = new Map<string, MaintenanceItemType>(
     .map(([name, value]) => [compact(name), value as MaintenanceItemType]),
 );
 
-/** Tipo do item aplicado: pelo id; se não houver, pelo nome em inglês. */
+/** Nomes em português que a API manda em `maintenanceTypeName`. */
+const API_NAMES: Record<string, MaintenanceItemType> = {
+  "Óleo do motor": MaintenanceItemType.EngineOil,
+  "Filtro de óleo": MaintenanceItemType.OilFilter,
+  "Óleo do câmbio": MaintenanceItemType.GearboxOil,
+  "Fluido da direção": MaintenanceItemType.SteeringFluid,
+  "Fluido de freio": MaintenanceItemType.BrakeFluid,
+  "Líquido de arrefecimento": MaintenanceItemType.CoolantLiquid,
+  "Filtro de ar": MaintenanceItemType.AirFilter,
+  "Filtro de combustível": MaintenanceItemType.FuelFilter,
+  "Filtro de cabine": MaintenanceItemType.CabinFilter,
+  "Óleo do diferencial": MaintenanceItemType.DifferentialOil,
+  "Óleo da caixa de transferência": MaintenanceItemType.TransferCaseOil,
+};
+
+/** Tipo do item aplicado: pelo número; se não vier, pelo nome (pt-BR ou inglês). */
 export const getMaintenanceType = (item: LabelItem): MaintenanceItemType | null => {
-  if (item.providedServiceId in MAINTENANCE_ITEM_LABELS) {
-    return item.providedServiceId as MaintenanceItemType;
+  for (const id of [item.maintenanceType, item.providedServiceId]) {
+    if (id != null && id in MAINTENANCE_ITEM_LABELS) return id as MaintenanceItemType;
   }
-  return BY_ENGLISH_NAME.get(compact(item.maintenanceTypeName ?? "")) ?? null;
+  const name = item.maintenanceTypeName ?? "";
+  return API_NAMES[name.trim()] ?? BY_ENGLISH_NAME.get(compact(name)) ?? null;
 };
 
 /** Nome do item em português. */
