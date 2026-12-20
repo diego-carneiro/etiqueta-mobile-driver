@@ -408,12 +408,14 @@ export function FormScrollView({
 type FieldProps = TextInputProps & {
   label: string;
   hint?: string;
+  /** Mensagem de erro do campo (ex.: `fields[]` do backend); troca a dica. */
+  error?: string;
   inputStyle?: StyleProp<TextStyle>;
   containerStyle?: StyleProp<ViewStyle>;
 };
 
 export const Field = React.forwardRef<TextInput, FieldProps>(function Field(
-  { label, hint, inputStyle, containerStyle, onFocus, ...props },
+  { label, hint, error, inputStyle, containerStyle, onFocus, ...props },
   ref,
 ) {
   const boxRef = React.useRef<View>(null);
@@ -425,14 +427,20 @@ export const Field = React.forwardRef<TextInput, FieldProps>(function Field(
         ref={ref}
         placeholderTextColor={Colors.placeholder}
         accessibilityLabel={label}
-        style={[styles.fieldInput, inputStyle]}
+        style={[styles.fieldInput, !!error && styles.fieldInputError, inputStyle]}
         onFocus={(e) => {
           formScroll?.focus(boxRef.current);
           onFocus?.(e);
         }}
         {...props}
       />
-      {!!hint && <Text style={styles.fieldHint}>{hint}</Text>}
+      {error ? (
+        <Text style={styles.fieldError} accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : (
+        !!hint && <Text style={styles.fieldHint}>{hint}</Text>
+      )}
     </View>
   );
 });
@@ -903,6 +911,15 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.regular,
     fontSize: 13,
     color: Colors.textSecondary,
+  },
+  fieldInputError: {
+    borderColor: Colors.statusUrgent,
+  },
+  fieldError: {
+    fontFamily: Fonts.bold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: Colors.statusUrgent,
   },
 
   card: {
