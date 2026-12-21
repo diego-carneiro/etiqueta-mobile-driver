@@ -15,7 +15,7 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.diego.carneiro.etiquetamobilemotorista"
+      "bundleIdentifier": "com.unionx.etiquetadigital.motorista"
     },
     "android": {
       "adaptiveIcon": {
@@ -23,7 +23,7 @@
         "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
         "backgroundColor": "#121CFA"
       },
-      "package": "com.diego.carneiro.etiquetamobilemotorista"
+      "package": "com.unionx.etiquetadigital.motorista"
     },
     "web": {
       "bundler": "metro",
