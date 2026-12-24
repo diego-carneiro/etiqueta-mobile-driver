@@ -10,7 +10,7 @@
     "test": "jest --watchAll",
     "check:build-branch": "node scripts/check-build-branch.js",
     "build:apk": "npm run check:build-branch && eas build --platform android --profile preview",
-    "build:apk:production": "npm run check:build-branch && eas build --platform android --profile production",
+    "build:aab": "npm run check:build-branch && eas build --platform android --profile production",
     "typecheck": "tsc --noEmit"
   },
   "jest": {
