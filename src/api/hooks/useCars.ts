@@ -4,7 +4,7 @@ import {
   updateVehicle,
   type VehicleParams,
 } from "../services/carsService";
-import { CURRENT_CUSTOMER_QUERY_KEY } from "./useCustomer";
+import { queryKeys } from "../queryKeys";
 
 export const useCreateVehicle = () => {
   const queryClient = useQueryClient();
@@ -18,22 +18,23 @@ export const useCreateVehicle = () => {
       params: VehicleParams;
     }) => createVehicle(customerId, params),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: CURRENT_CUSTOMER_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.customer.me() }),
   });
 };
 
+/** PUT parcial: envie só o que muda. `isMain: true` troca o principal. */
 export const useUpdateVehicle = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({
       vehicleId,
-      params,
+      changes,
     }: {
       vehicleId: string;
-      params: VehicleParams;
-    }) => updateVehicle(vehicleId, params),
+      changes: Partial<VehicleParams>;
+    }) => updateVehicle(vehicleId, changes),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: CURRENT_CUSTOMER_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.customer.me() }),
   });
 };

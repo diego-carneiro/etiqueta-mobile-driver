@@ -4,5 +4,5 @@ import { useRouter } from "expo-router";
 export default function TermsOfUseScreen() {
   const router = useRouter();
 
-  return <TermsOfUseAndPrivacy onBack={() => router.back()} />;
+  return <TermsOfUseAndPrivacy onBack={() => router.navigate("/(tabs)/profile")} />;
 }

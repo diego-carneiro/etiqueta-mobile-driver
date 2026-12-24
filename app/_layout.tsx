@@ -4,6 +4,15 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState, useCallback } from "react";
 import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { useFonts } from "expo-font";
+import { Oxanium_700Bold } from "@expo-google-fonts/oxanium/700Bold";
+import { Oxanium_800ExtraBold } from "@expo-google-fonts/oxanium/800ExtraBold";
+import { Manrope_400Regular } from "@expo-google-fonts/manrope/400Regular";
+import { Manrope_500Medium } from "@expo-google-fonts/manrope/500Medium";
+import { Manrope_600SemiBold } from "@expo-google-fonts/manrope/600SemiBold";
+import { Manrope_700Bold } from "@expo-google-fonts/manrope/700Bold";
+import { Manrope_800ExtraBold } from "@expo-google-fonts/manrope/800ExtraBold";
+import { Colors } from "../src/constants/Styles";
 
 import { queryClient } from "../src/api/queryClient";
 import { authStorage } from "../src/api/authStorage";
@@ -17,6 +26,18 @@ export default function RootLayout() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const router = useRouter();
   const segments = useSegments();
+  // Tipografia do manual da marca: Oxanium (títulos) + Manrope (texto).
+  // Se o carregamento falhar, o app segue com a fonte do sistema.
+  const [fontsLoaded, fontError] = useFonts({
+    Oxanium_700Bold,
+    Oxanium_800ExtraBold,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
+  });
+  const fontsReady = fontsLoaded || !!fontError;
 
   useEffect(() => {
     async function prepare() {
@@ -37,6 +58,7 @@ export default function RootLayout() {
 
     async function syncAuthWithRoute() {
       try {
+        // getToken() já descarta a sessão se o token tiver expirado.
         const token = await authStorage.getToken();
         const isAuthenticated = !!token;
         const inAuthGroup = segments[0] === "(auth)";
@@ -71,20 +93,28 @@ export default function RootLayout() {
   }, [ready, segments, router]);
 
   const onLayoutRootView = useCallback(async () => {
-    if (ready && !isCheckingAuth) {
+    if (ready && !isCheckingAuth && fontsReady) {
       await SplashScreen.hideAsync();
     }
-  }, [ready, isCheckingAuth]);
+  }, [ready, isCheckingAuth, fontsReady]);
 
-  if (!ready || isCheckingAuth) {
+  if (!ready || isCheckingAuth || !fontsReady) {
     return <Splash />;
   }
 
   return (
-    <View style={{ flex: 1 }} onLayout={onLayoutRootView}>
+    <View
+      style={{ flex: 1, backgroundColor: Colors.background }}
+      onLayout={onLayoutRootView}
+    >
       <QueryClientProvider client={queryClient}>
         <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false }}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: Colors.background },
+          }}
+        >
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>

@@ -4,11 +4,19 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "base": {
+      "env": {
+        "EXPO_PUBLIC_APP_VARIANT": "api",
+        "EXPO_PUBLIC_API_URL": "https://api-staging.etiquetadigital.app"
+      }
+    },
     "development": {
+      "extends": "base",
       "developmentClient": true,
       "distribution": "internal"
     },
     "preview": {
+      "extends": "base",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
@@ -16,9 +24,14 @@
       "autoIncrement": true
     },
     "production": {
+      "extends": "base",
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_VARIANT": "api",
+        "EXPO_PUBLIC_API_URL": "https://api.etiquetadigital.app"
       }
     }
   },

@@ -1,42 +1,51 @@
 /**
- * Tema visual — Nova Versão (protótipo MIRO "Etiqueta digital").
+ * Tema visual — canvas "App Motorista — novo visual" (C01–C13).
  *
- * Linguagem: fundo branco, caixas com contorno fino escuro, pílulas escuras
- * para especificações do óleo, verde para ação principal, azul para
- * navegação/ação secundária e laranja para o aviso de manutenção.
+ * Fundo azul muito claro (#F4F9FF), cartões brancos com contorno #DCE6F5,
+ * texto #00020E / #4A5170, ação principal azul #121CFA em botões-pílula.
+ * Tipografia: Oxanium (títulos, rótulos, números) + Manrope (texto).
  */
 export const Colors = {
-  // Navegação / destaque (aba ativa, links, indicadores de carregamento)
-  primary: '#3B64B0',
-  accentBlue: '#5E97EE',      // Botão secundário azul ("Histórico completo") e seta
-  secondary: '#F99F4C',      // Laranja do aviso de manutenção
+  // Marca
+  primary: '#121CFA',        // Azul elétrico — botões, links, aba ativa
+  ink: '#00020E',            // Preto profundo — texto, pílulas, botão "Sair"
+  brandLight: '#E5F4FF',     // Azul muito claro — avatar, chips, trilho do anel
 
-  success: '#2EC55A',        // Verde: ação principal / item concluído
-  warning: '#F99F4C',
-  warningBg: '#FFF5B8',      // Fundo amarelo do cadastro pendente
-  error: '#E07070',          // Vermelho suave (próxima revisão / rejeitado)
-  errorBg: '#FDE3E3',
+  // Fundo e superfícies
+  background: '#F4F9FF',     // Fundo de todas as telas
+  surface: '#FFFFFF',        // Cartões, campos, barra de abas
+  border: '#DCE6F5',         // Contorno de cartões e divisórias
+  divider: '#DCE6F5',
+  track: '#DCE6F5',          // Parte vazia da barra de etapas
+  inputBorder: '#9AA6BF',    // Contorno dos campos
 
-  ink: '#2B2C31',            // Botões escuros, pílulas, contornos
-  background: '#FFFFFF',
-  cardBg: '#FFFFFF',
-  panel: '#EFEFF1',          // Painel cinza da seção "Configuração"
-  avatarBg: '#D6D6D6',
+  // Texto
+  textPrimary: '#00020E',
+  textSecondary: '#4A5170',
+  textMuted: '#4A5170',
+  placeholder: '#9AA6BF',
+  onPrimary: '#FFFFFF',
+  onInk: '#E5F4FF',          // Texto das pílulas escuras
 
-  badgeNeutral: '#EFEFF1',
-  badgeDark: '#2B2C31',
+  // Situação da próxima troca (regra do manual)
+  statusOk: '#5EC667',       // EM DIA · 15 dias ou mais
+  statusAttention: '#FF9A3C',// ATENÇÃO · 3 a 14 dias
+  statusUrgent: '#D62828',   // TROQUE JÁ (0–2 dias) / VENCIDA
+  statusNone: '#9AA6BF',     // SEM REGISTRO
+  statusPending: '#121CFA',  // Veículo aguardando aprovação
 
-  textPrimary: '#1F1F1F',
-  textSecondary: '#5C5C5C',
-  textLight: '#8E8E8E',
+  overlay: 'rgba(0, 2, 14, 0.5)',
+};
 
-  border: '#2B2C31',         // Contorno das caixas e campos
-  borderLight: '#DADADA',    // Contorno suave dos cards do perfil
-  track: '#BDBDBD',          // Trilho da barra de progresso do cadastro
-
-  overlay: 'rgba(0, 0, 0, 0.5)',
-  whiteTransparent: 'rgba(255, 255, 255, 0.2)',
-  whiteTransparent80: 'rgba(255, 255, 255, 0.8)',
+/** Famílias carregadas em app/_layout.tsx (pacotes @expo-google-fonts). */
+export const Fonts = {
+  title: 'Oxanium_800ExtraBold',     // Títulos, números, rótulos fortes
+  subtitle: 'Oxanium_700Bold',       // Botões, rótulos de seção, pílulas
+  regular: 'Manrope_400Regular',     // Texto corrido
+  medium: 'Manrope_500Medium',
+  semibold: 'Manrope_600SemiBold',
+  bold: 'Manrope_700Bold',
+  extrabold: 'Manrope_800ExtraBold',
 };
 
 export const Spacing = {
@@ -49,80 +58,19 @@ export const Spacing = {
 };
 
 export const BorderRadius = {
-  xs: 4,
   sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
+  input: 14,
+  card: 18,
+  cardLg: 20,
+  panel: 24,
   full: 999,
 };
 
 export const FontSizes = {
   xs: 12,
-  sm: 14,
-  md: 16,
-  lg: 18,
+  sm: 13,
+  md: 15,
+  lg: 17,
   xl: 20,
-  xxl: 24,
-  xxxl: 32,
-  huge: 48,
-  massive: 60,
-};
-
-export const FontWeights = {
-  regular: '400' as const,
-  medium: '500' as const,
-  semibold: '600' as const,
-  bold: '700' as const,
-};
-
-// O protótipo é "flat": sem sombras. Mantido para compatibilidade.
-export const Shadows = {
-  card: {},
-  button: {},
-  header: {},
-  floatingButton: {},
-  counter: {},
-};
-
-export const IconSizes = {
-  sm: 20,
-  md: 24,
-  lg: 28,
-  xl: 32,
-};
-
-export const CommonStyles = {
-  // Caixa com contorno (campos, linhas de lista)
-  outlinedBox: {
-    backgroundColor: Colors.cardBg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: BorderRadius.sm,
-  },
-
-  card: {
-    backgroundColor: Colors.cardBg,
-    borderRadius: BorderRadius.xl,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    padding: Spacing.md,
-  },
-
-  badgeDark: {
-    backgroundColor: Colors.badgeDark,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: BorderRadius.md,
-  },
-
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-
-  paddingHorizontal: {
-    paddingHorizontal: Spacing.lg,
-  },
+  xxl: 28,
 };

@@ -8,7 +8,7 @@
     },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "myapp",
+    "scheme": "etiquetamotorista",
     "userInterfaceStyle": "automatic",
     "assetBundlePatterns": [
       "**/*"
@@ -35,12 +35,19 @@
       "expo-font",
       "expo-web-browser",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/adaptive-icon-monochrome.png",
+          "color": "#121CFA"
+        }
+      ],
+      [
         "expo-splash-screen",
         {
-          "image": "./assets/images/logo.png",
-          "imageWidth": 172,
+          "image": "./assets/images/brand/ed-logo-vertical-claro.png",
+          "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF"
+          "backgroundColor": "#121CFA"
         }
       ]
     ],
@@ -52,6 +59,7 @@
       "eas": {
         "projectId": "beec2c23-c847-4067-a173-d6412878cb4b"
       }
-    }
+    },
+    "backgroundColor": "#F4F9FF"
   }
 }

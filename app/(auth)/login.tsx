@@ -1,47 +1,26 @@
 import React, { useState } from "react";
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
+  Alert,
   KeyboardAvoidingView,
   Platform,
-  Image,
-  Alert,
-  Keyboard,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
-import {
-  Colors,
-  Spacing,
-  FontSizes,
-  FontWeights,
-} from "@/src/constants/Styles";
-import { Button, Field } from "@/components/ui";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { Colors, Fonts } from "@/src/constants/Styles";
+import { Button, Card, Field, FormScrollView, Logo, ScreenTitle, TextLink } from "@/components/ui";
 import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
 import { isApproved } from "@/src/api/types/enums";
-import { getApiErrorMessage } from "@/src/api/errors";
-import { useRouter } from "expo-router";
+import { getApiErrorMessage, getApiErrorStatus } from "@/src/api/errors";
 
 export default function LoginScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const { mutateAsync: login, isPending: isLoading } = useLoginAuth();
-
-  React.useEffect(() => {
-    const showSub = Keyboard.addListener("keyboardDidShow", () => {
-      setIsKeyboardVisible(true);
-    });
-    const hideSub = Keyboard.addListener("keyboardDidHide", () => {
-      setIsKeyboardVisible(false);
-    });
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -50,51 +29,55 @@ export default function LoginScreen() {
     }
 
     try {
-      const data = await login({
-        email: email.trim(),
-        password,
-      });
+      const data = await login({ email: email.trim(), password });
 
       if (isApproved(data.approvalStatus, data.approvalStatusDescription)) {
         router.replace("/(tabs)/home");
       } else {
         router.replace("/(auth)/pending-approval");
       }
-    } catch (error: any) {
-      const status = error?.response?.status;
+    } catch (error) {
+      const status = getApiErrorStatus(error);
+      // 404 "User not found." (e-mail inexistente) e 401 (senha errada) são
+      // erro de credencial. Rejeitado/desativado chegam como 400 com mensagem.
       const message =
-        status === 401
+        status === 401 || status === 404
           ? "E-mail ou senha inválidos."
           : getApiErrorMessage(error, "Não foi possível realizar login.");
-      // Clientes rejeitados recebem 400 no login (ver swagger POST /customers/login).
       Alert.alert("Erro no login", message);
     }
+  };
+
+  const handleForgotPassword = () => {
+    router.push({
+      pathname: "/(auth)/forgot-password",
+      params: email.trim() ? { email: email.trim() } : {},
+    });
   };
 
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <View
-        style={[
+      <FormScrollView
+        contentContainerStyle={[
           styles.content,
-          isKeyboardVisible && styles.contentKeyboardVisible,
+          { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 32 },
         ]}
+        showsVerticalScrollIndicator={false}
       >
-        {!isKeyboardVisible && (
-          <View style={styles.logoContainer}>
-            <Image
-              source={require("../../assets/images/logo.png")}
-              style={styles.logo}
-              resizeMode="contain"
-            />
-          </View>
-        )}
+        <View style={styles.hero}>
+          <Logo width={220} />
+          <ScreenTitle size={26} style={styles.headline}>
+            Você sabe o que o seu carro precisa.
+          </ScreenTitle>
+        </View>
 
-        <View style={styles.form}>
+        <Card radius={24} style={styles.form}>
           <Field
-            placeholder="Email"
+            label="E-mail"
+            placeholder="voce@email.com"
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -102,41 +85,34 @@ export default function LoginScreen() {
             autoComplete="email"
             editable={!isLoading}
           />
-
           <Field
-            placeholder="Senha"
+            label="Senha"
             value={password}
             onChangeText={setPassword}
             secureTextEntry
             autoComplete="password"
             editable={!isLoading}
+            onSubmitEditing={handleLogin}
           />
-
-          <TouchableOpacity style={styles.forgotPassword} disabled={isLoading}>
-            <Text style={styles.forgotPasswordText}>Esqueceu a senha?</Text>
-          </TouchableOpacity>
-
-          <Button
-            title="Entrar"
-            variant="dark"
-            onPress={handleLogin}
-            loading={isLoading}
+          <TextLink
+            title="Esqueci a senha"
+            onPress={handleForgotPassword}
+            style={styles.forgot}
           />
+          <Button title="Entrar" onPress={handleLogin} loading={isLoading} />
+        </Card>
 
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>ou</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
+        <View style={styles.footer}>
+          <Text style={styles.firstTime}>Primeira vez aqui?</Text>
           <Button
-            title="Criar nova conta"
+            title="Criar minha conta"
             variant="outline"
             onPress={() => router.push("/(auth)/register")}
             disabled={isLoading}
+            style={{ alignSelf: "stretch" }}
           />
         </View>
-      </View>
+      </FormScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -147,53 +123,34 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   content: {
-    flex: 1,
-    paddingHorizontal: Spacing.lg,
-    justifyContent: "center",
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    gap: 28,
   },
-  contentKeyboardVisible: {
-    justifyContent: "flex-start",
-    paddingTop: Spacing.xxl,
-  },
-
-  logoContainer: {
+  hero: {
     alignItems: "center",
-    marginBottom: Spacing.xl,
+    gap: 18,
   },
-  logo: {
-    width: "75%",
-    maxWidth: 300,
-    height: undefined,
-    aspectRatio: 1800 / 964,
+  headline: {
+    textAlign: "center",
+    letterSpacing: 0.78,
   },
-
   form: {
-    gap: Spacing.md,
+    padding: 22,
+    gap: 16,
   },
-
-  forgotPassword: {
+  forgot: {
     alignSelf: "flex-end",
-    marginBottom: Spacing.sm,
+    paddingVertical: 4,
   },
-  forgotPasswordText: {
-    fontSize: FontSizes.sm,
-    color: Colors.textSecondary,
-    fontWeight: FontWeights.semibold,
-  },
-
-  divider: {
-    flexDirection: "row",
+  footer: {
+    marginTop: "auto",
     alignItems: "center",
-    marginVertical: Spacing.sm,
+    gap: 12,
   },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: Colors.borderLight,
-  },
-  dividerText: {
-    marginHorizontal: Spacing.md,
-    fontSize: FontSizes.sm,
+  firstTime: {
+    fontFamily: Fonts.regular,
+    fontSize: 15,
     color: Colors.textSecondary,
   },
 });

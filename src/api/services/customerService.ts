@@ -27,11 +27,17 @@ export interface Customer {
   id: string;
   name: string | null;
   email: string | null;
+  /** CPF (somente dígitos). Imutável: não existe em CustomerUpdateDTO. */
+  taxId: string | null;
   phoneNumber: string | null;
   isActive: boolean;
   approvalStatus: ApprovalStatus;
   approvalStatusDescription: string | null;
+  /** Data em que a loja aprovou o cadastro (null enquanto pendente). */
+  approvalDate?: string | null;
   hasProfilePhoto: boolean;
+  /** Cadastro feito pela loja e ainda não assumido no app (não loga). */
+  isPreRegistered?: boolean;
   lastCompany?: CustomerLastCompany | null;
   vehicles: CustomerVehicle[] | null;
   address?: CustomerAddress | null;
@@ -51,7 +57,7 @@ export interface CustomerUpdateParams {
  * motorista (Policy: Employee, Company, Admin), por isso não são usados aqui.
  */
 export const getCurrentCustomer = async (): Promise<Customer> => {
-  const response = await api.get("/customers/me");
+  const response = await api.get<Customer>("/customers/me");
   return response.data;
 };
 
@@ -73,8 +79,27 @@ export const changeCustomerPassword = async (
   );
 };
 
-export const getCustomerProfilePhotoUrl = (baseUrl: string, customerId: string) =>
-  `${baseUrl}/customers/${customerId}/profile-photo`;
+/**
+ * DELETE /customers/{customerId} — Policy: CustomerOrAdmin. Exclusão lógica
+ * (isActive = false): depois disso o login responde 400 "conta desativada".
+ */
+export const deleteCustomer = async (customerId: string): Promise<void> => {
+  await api.delete(`/customers/${customerId}`);
+};
+
+/**
+ * GET /customers/{customerId}/profile-photo (binário, exige Bearer).
+ * Só o próprio cliente (além de loja/funcionário e admin) lê a foto: outro
+ * cliente recebe 403 e sem foto é 404. O Content-Type é o do arquivo enviado.
+ * `version` muda a URL depois de um upload, para o <Image> não reaproveitar
+ * a foto antiga do cache.
+ */
+export const getCustomerProfilePhotoUrl = (
+  baseUrl: string,
+  customerId: string,
+  version?: number | string,
+) =>
+  `${baseUrl}/customers/${customerId}/profile-photo${version ? `?v=${version}` : ""}`;
 
 export interface UploadCustomerProfilePhotoParams {
   customerId: string;
@@ -91,8 +116,10 @@ export const uploadCustomerProfilePhoto = async ({
   mimeType,
 }: UploadCustomerProfilePhotoParams): Promise<void> => {
   const formData = new FormData();
-  const resolvedFileName = fileName ?? `profile-${Date.now()}.jpg`;
   const resolvedMimeType = mimeType ?? "image/jpeg";
+  // A API devolve a foto com o Content-Type do envio: nome e tipo coerentes.
+  const extension = resolvedMimeType.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
+  const resolvedFileName = fileName ?? `profile-${Date.now()}.${extension}`;
 
   formData.append("photo", {
     uri: imageUri,

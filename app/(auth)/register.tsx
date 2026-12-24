@@ -1,35 +1,53 @@
 import React, { useState } from "react";
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  StyleSheet,
   Alert,
   KeyboardAvoidingView,
   Platform,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check } from "lucide-react-native";
-import {
-  Colors,
-  Spacing,
-  BorderRadius,
-  FontSizes,
-  FontWeights,
-} from "@/src/constants/Styles";
-import { Button, Field, StepNav, StepProgress } from "@/components/ui";
 import { useRouter } from "expo-router";
+import { Colors, Fonts } from "@/src/constants/Styles";
+import {
+  Button,
+  Checkbox,
+  Eyebrow,
+  Field,
+  FormScrollView,
+  Placa,
+  ScreenTitle,
+  SectionLabel,
+  StepHeader,
+} from "@/components/ui";
 import { useRegisterAuth } from "@/src/api/hooks/useRegisterAuth";
-import { getApiErrorMessage } from "@/src/api/errors";
+import { useLoginAuth } from "@/src/api/hooks/useLoginAuth";
+import { getApiErrorCode, getApiErrorMessage, getApiFieldMessages } from "@/src/api/errors";
+import { isApproved } from "@/src/api/types/enums";
 import { isValidPlate, normalizePlate, onlyDigits } from "@/src/utils/normalize";
+import { PASSWORD_HINT, validatePassword } from "@/src/utils/password";
+import { formatCpf, isValidCpf } from "@/src/utils/cpf";
 
 const TOTAL_STEPS = 3;
+
+/** Etapa de cada campo do envelope de erro (`fields[].field`). */
+const stepOfField = (field: string) =>
+  field === "email" || field === "password" ? 1 : field.startsWith("vehicle.") ? 3 : 2;
+
+/** Campo da etapa 2 → caminho no CustomerCreateDTO. */
+const personalPath = (key: string) =>
+  key === "cpf" ? "taxId" : key === "name" || key === "phoneNumber" ? key : `address.${key}`;
+
+const PLATE_TAKEN_MESSAGE =
+  "Esta placa já está cadastrada. Se a loja já registrou o seu carro, use o mesmo celular informado na loja.";
 
 export default function RegisterScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { mutateAsync: register, isPending } = useRegisterAuth();
+  const { mutateAsync: register, isPending: isRegistering } = useRegisterAuth();
+  const { mutateAsync: login, isPending: isLoggingIn } = useLoginAuth();
+  const isPending = isRegistering || isLoggingIn;
 
   const [currentStep, setCurrentStep] = useState(1);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -43,7 +61,7 @@ export default function RegisterScreen() {
   const [personalData, setPersonalData] = useState({
     name: "",
     phoneNumber: "",
-    customerTaxId: "",
+    cpf: "",
     postalCode: "",
     street: "",
     number: "",
@@ -58,51 +76,76 @@ export default function RegisterScreen() {
     brand: "",
     model: "",
     year: "",
+    color: "",
   });
 
-  const setPersonal = (key: keyof typeof personalData) => (text: string) =>
+  // Erros por campo vindos do backend, pelo caminho do corpo (ex.: "vehicle.year").
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const clearError = (path: string) =>
+    setFieldErrors((prev) => {
+      if (!(path in prev)) return prev;
+      const { [path]: _removed, ...rest } = prev;
+      return rest;
+    });
+
+  const setAccount = (key: keyof typeof accountData) => (text: string) => {
+    clearError(key);
+    setAccountData((prev) => ({ ...prev, [key]: text }));
+  };
+  const setPersonal = (key: keyof typeof personalData) => (text: string) => {
+    clearError(personalPath(key));
     setPersonalData((prev) => ({ ...prev, [key]: text }));
-  const setVehicle = (key: keyof typeof vehicleData) => (text: string) =>
+  };
+  const setVehicle = (key: keyof typeof vehicleData) => (text: string) => {
+    clearError(`vehicle.${key}`);
     setVehicleData((prev) => ({ ...prev, [key]: text }));
+  };
+  const personalError = (key: keyof typeof personalData) => fieldErrors[personalPath(key)];
+  const vehicleError = (key: keyof typeof vehicleData) => fieldErrors[`vehicle.${key}`];
 
   const validateAccount = () => {
-    if (!accountData.email.trim() || !accountData.password || !accountData.confirmPassword) {
+    const d = accountData;
+    if (!d.email.trim() || !d.password || !d.confirmPassword) {
       Alert.alert("Campos obrigatórios", "Preencha e-mail e senha.");
       return false;
     }
-
-    if (accountData.password !== accountData.confirmPassword) {
+    if (!d.email.trim().includes("@")) {
+      Alert.alert("E-mail inválido", "Informe um e-mail válido.");
+      return false;
+    }
+    const passwordError = validatePassword(d.password);
+    if (passwordError) {
+      Alert.alert("Senha inválida", passwordError);
+      return false;
+    }
+    if (d.password !== d.confirmPassword) {
       Alert.alert("Senha inválida", "As senhas informadas não coincidem.");
       return false;
     }
-
     if (!termsAccepted) {
       Alert.alert("Termos de uso", "Você deve aceitar os termos para continuar.");
       return false;
     }
-
     return true;
   };
 
   const validatePersonal = () => {
     const d = personalData;
-    if (!d.name.trim() || !d.phoneNumber.trim() || !d.customerTaxId.trim()) {
-      Alert.alert("Campos obrigatórios", "Preencha nome, telefone e CPF/CNPJ.");
+    if (!d.name.trim() || !d.phoneNumber.trim() || !d.cpf.trim()) {
+      Alert.alert("Campos obrigatórios", "Preencha nome, celular e CPF.");
       return false;
     }
-
-    const taxIdDigits = onlyDigits(d.customerTaxId);
-    if (taxIdDigits.length !== 11 && taxIdDigits.length !== 14) {
-      Alert.alert("CPF/CNPJ inválido", "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).");
+    // `taxId` no backend: somente CPF. Os dígitos verificadores são
+    // conferidos aqui, porque o backend só confere a quantidade de dígitos.
+    if (!isValidCpf(d.cpf)) {
+      Alert.alert("CPF inválido", "Confira o CPF informado.");
       return false;
     }
-
     const phoneDigits = onlyDigits(d.phoneNumber);
     if (phoneDigits.length < 10 || phoneDigits.length > 13) {
-      Alert.alert("Telefone inválido", "Informe o telefone com DDD.");
+      Alert.alert("Celular inválido", "Informe o celular com DDD.");
       return false;
     }
-
     if (
       !d.postalCode.trim() ||
       !d.street.trim() ||
@@ -111,70 +154,65 @@ export default function RegisterScreen() {
       !d.city.trim() ||
       !d.state.trim()
     ) {
-      Alert.alert("Campos obrigatórios", "Preencha os campos principais de endereço.");
+      Alert.alert("Campos obrigatórios", "Preencha os campos principais do endereço.");
       return false;
     }
-
     if (onlyDigits(d.postalCode).length !== 8) {
       Alert.alert("CEP inválido", "Informe um CEP com 8 dígitos.");
       return false;
     }
-
     if (!/^[A-Z]{2}$/.test(d.state.trim().toUpperCase())) {
-      Alert.alert("UF inválida", "Informe a UF com 2 letras (ex.: SP).");
+      Alert.alert("Estado inválido", "Informe a sigla do estado com 2 letras (ex.: SP).");
       return false;
     }
-
     const numberValue = Number(d.number.trim());
     if (!Number.isInteger(numberValue) || numberValue <= 0) {
       Alert.alert("Número inválido", "Informe um número válido para o endereço.");
       return false;
     }
-
     return true;
   };
 
   const validateVehicle = () => {
     const d = vehicleData;
     if (!d.licensePlate.trim() || !d.brand.trim() || !d.model.trim() || !d.year.trim()) {
-      Alert.alert("Campos obrigatórios", "Preencha os campos principais do veículo.");
+      Alert.alert("Campos obrigatórios", "Preencha placa, fabricante, modelo e ano.");
       return false;
     }
-
     if (!isValidPlate(d.licensePlate)) {
       Alert.alert("Placa inválida", "Informe a placa no formato ABC1234 ou ABC1D23.");
       return false;
     }
-
     const yearValue = Number(d.year.trim());
     const maxYear = new Date().getFullYear() + 1;
-    if (!Number.isInteger(yearValue) || yearValue < 1950 || yearValue > maxYear) {
-      Alert.alert("Ano inválido", `Informe um ano entre 1950 e ${maxYear}.`);
+    if (!Number.isInteger(yearValue) || yearValue < 1900 || yearValue > maxYear) {
+      Alert.alert("Ano inválido", `Informe um ano entre 1900 e ${maxYear}.`);
       return false;
     }
-
     return true;
   };
 
   const handleSubmit = async () => {
-    if (!validateVehicle()) {
-      return;
-    }
+    if (!validateVehicle()) return;
 
+    const plate = normalizePlate(vehicleData.licensePlate);
+    const email = accountData.email.trim();
+    const color = vehicleData.color.trim();
+    setFieldErrors({});
     try {
       await register({
         name: personalData.name.trim(),
-        email: accountData.email.trim(),
+        email,
         password: accountData.password,
         phoneNumber: onlyDigits(personalData.phoneNumber),
-        // CPF/CNPJ sem formatação: o funcionário busca por GET
-        // /customers/pending-approval?taxId=<somente dígitos>.
-        taxId: onlyDigits(personalData.customerTaxId),
+        // CPF vai em `taxId`, só com dígitos.
+        taxId: onlyDigits(personalData.cpf),
         vehicle: {
-          licensePlate: normalizePlate(vehicleData.licensePlate),
+          licensePlate: plate,
           brand: vehicleData.brand.trim(),
           model: vehicleData.model.trim(),
           year: Number(vehicleData.year.trim()),
+          ...(color ? { color } : {}),
         },
         address: {
           postalCode: onlyDigits(personalData.postalCode),
@@ -186,250 +224,335 @@ export default function RegisterScreen() {
           state: personalData.state.trim().toUpperCase(),
         },
       });
-
-      router.replace("/(auth)/pending-approval");
-    } catch (error: any) {
+    } catch (error) {
+      // O backend devolve todos os erros juntos; cada um é marcado no seu
+      // campo e o formulário volta para a primeira etapa com erro.
+      const errors = getApiFieldMessages(error);
+      const plateTaken = getApiErrorCode(error) === "LICENSE_PLATE_ALREADY_REGISTERED";
+      if (plateTaken) errors["vehicle.licensePlate"] = PLATE_TAKEN_MESSAGE;
+      const fields = Object.keys(errors);
+      if (fields.length) {
+        setFieldErrors(errors);
+        setCurrentStep(Math.min(...fields.map(stepOfField)));
+      }
       Alert.alert(
-        "Erro no cadastro",
-        getApiErrorMessage(error, "Não foi possível concluir o cadastro."),
+        fields.length ? "Confira os campos" : "Erro no cadastro",
+        plateTaken
+          ? PLATE_TAKEN_MESSAGE
+          : getApiErrorMessage(error, "Não foi possível concluir o cadastro."),
       );
+      return;
     }
+
+    // Conta pendente já faz login (200 com isActive=false) e o token permite
+    // consultar GET /customers/me: a tela de pendente verifica a aprovação.
+    // Quem completou um pré-cadastro da loja (mesma placa e celular) já
+    // nasce aprovado e vai direto para a home.
+    try {
+      const session = await login({ email, password: accountData.password });
+      if (isApproved(session.approvalStatus, session.approvalStatusDescription)) {
+        router.replace("/(tabs)/home");
+        return;
+      }
+    } catch {
+      // Sem sessão a tela de pendente ainda mostra a placa informada aqui;
+      // o motorista entra depois pelo login.
+    }
+    router.replace({
+      pathname: "/(auth)/pending-approval",
+      params: {
+        plate,
+        car: [vehicleData.brand.trim(), vehicleData.model.trim(), vehicleData.year.trim()]
+          .filter(Boolean)
+          .join(" "),
+        name: personalData.name.trim(),
+      },
+    });
   };
 
   const handleNext = () => {
     if (currentStep === 1 && !validateAccount()) return;
     if (currentStep === 2 && !validatePersonal()) return;
-
     if (currentStep < TOTAL_STEPS) {
       setCurrentStep((prev) => prev + 1);
       return;
     }
-
     handleSubmit();
   };
 
   const handleBack = () => {
-    if (currentStep > 1) {
-      setCurrentStep((prev) => prev - 1);
-    } else {
-      router.back();
-    }
+    if (currentStep > 1) setCurrentStep((prev) => prev - 1);
+    else if (router.canGoBack()) router.back();
+    else router.replace("/(auth)/login");
   };
 
+  const openTerms = () => router.push("/(auth)/terms");
+
   const renderAccountStep = () => (
-    <View style={styles.form}>
-      <Text style={styles.title}>Cadastro</Text>
-
-      <Field
-        placeholder="Email"
-        value={accountData.email}
-        onChangeText={(text) => setAccountData({ ...accountData, email: text })}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        editable={!isPending}
-      />
-      <Field
-        placeholder="Senha"
-        value={accountData.password}
-        onChangeText={(text) => setAccountData({ ...accountData, password: text })}
-        secureTextEntry
-        editable={!isPending}
-      />
-      <Field
-        placeholder="Confirmar senha"
-        value={accountData.confirmPassword}
-        onChangeText={(text) =>
-          setAccountData({ ...accountData, confirmPassword: text })
-        }
-        secureTextEntry
-        editable={!isPending}
-      />
-
-      <TouchableOpacity
-        style={styles.termsBar}
-        onPress={() => setTermsAccepted(!termsAccepted)}
-        disabled={isPending}
-        activeOpacity={0.85}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: termsAccepted }}
-      >
-        <Text style={styles.termsText}>Aceito os termos de uso</Text>
-        <View style={styles.termsCheckbox}>
-          {termsAccepted && <Check color={Colors.ink} size={20} strokeWidth={3} />}
-        </View>
-      </TouchableOpacity>
-
-      <Button
-        title="Avançar"
-        variant="dark"
-        onPress={handleNext}
-        disabled={isPending}
-        style={styles.advanceButton}
-      />
-    </View>
+    <>
+      <View style={styles.intro}>
+        <Eyebrow>CADASTRO</Eyebrow>
+        <ScreenTitle>Crie sua conta</ScreenTitle>
+        <Text style={styles.lead}>
+          Com ela você acompanha as trocas do seu carro em qualquer celular.
+        </Text>
+      </View>
+      <View style={styles.form}>
+        <Field
+          label="E-mail"
+          value={accountData.email}
+          onChangeText={setAccount("email")}
+          error={fieldErrors.email}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          editable={!isPending}
+        />
+        <Field
+          label="Senha"
+          hint={PASSWORD_HINT}
+          value={accountData.password}
+          onChangeText={setAccount("password")}
+          error={fieldErrors.password}
+          secureTextEntry
+          autoComplete="new-password"
+          editable={!isPending}
+        />
+        <Field
+          label="Repita a senha"
+          value={accountData.confirmPassword}
+          onChangeText={setAccount("confirmPassword")}
+          secureTextEntry
+          autoComplete="new-password"
+          editable={!isPending}
+        />
+        <Checkbox checked={termsAccepted} onToggle={() => setTermsAccepted((v) => !v)}>
+          <Text style={styles.termsText}>
+            Li e aceito os{" "}
+            <Text style={styles.termsLink} onPress={openTerms}>
+              Termos de uso
+            </Text>{" "}
+            e a{" "}
+            <Text style={styles.termsLink} onPress={openTerms}>
+              Política de privacidade
+            </Text>
+            .
+          </Text>
+        </Checkbox>
+      </View>
+    </>
   );
 
   const renderPersonalStep = () => (
-    <View style={styles.form}>
-      <Text style={styles.title}>Cadastro</Text>
-
-      <Field
-        placeholder="Nome"
-        value={personalData.name}
-        onChangeText={setPersonal("name")}
-        editable={!isPending}
-      />
-      <Field
-        placeholder="CPF/CNPJ"
-        maxLength={18}
-        value={personalData.customerTaxId}
-        onChangeText={setPersonal("customerTaxId")}
-        keyboardType="numeric"
-        editable={!isPending}
-      />
-      <Field
-        placeholder="Telefone"
-        value={personalData.phoneNumber}
-        onChangeText={setPersonal("phoneNumber")}
-        keyboardType="phone-pad"
-        editable={!isPending}
-      />
-
-      <Text style={[styles.title, styles.subtitle]}>Endereço</Text>
-
-      <Field
-        placeholder="Cep"
-        maxLength={9}
-        value={personalData.postalCode}
-        onChangeText={setPersonal("postalCode")}
-        keyboardType="numeric"
-        editable={!isPending}
-      />
-      <View style={styles.row}>
-        <Field
-          placeholder="Rua"
-          value={personalData.street}
-          onChangeText={setPersonal("street")}
-          editable={!isPending}
-          style={styles.flex3}
-        />
-        <Field
-          placeholder="Número"
-          value={personalData.number}
-          onChangeText={setPersonal("number")}
-          keyboardType="numeric"
-          editable={!isPending}
-          style={styles.flex1}
-        />
+    <>
+      <View style={styles.intro}>
+        <Eyebrow>CADASTRO</Eyebrow>
+        <ScreenTitle>Seus dados e endereço</ScreenTitle>
       </View>
-      <Field
-        placeholder="Complemento"
-        value={personalData.additionalInfo}
-        onChangeText={setPersonal("additionalInfo")}
-        editable={!isPending}
-      />
-      <Field
-        placeholder="Bairro"
-        value={personalData.neighborhood}
-        onChangeText={setPersonal("neighborhood")}
-        editable={!isPending}
-      />
-      <View style={styles.row}>
+      <View style={styles.form}>
         <Field
-          placeholder="Cidade"
-          value={personalData.city}
-          onChangeText={setPersonal("city")}
+          label="Nome completo"
+          value={personalData.name}
+          onChangeText={setPersonal("name")}
+          error={personalError("name")}
+          autoComplete="name"
           editable={!isPending}
-          style={styles.flex3}
         />
         <Field
-          placeholder="Estado"
-          value={personalData.state}
-          onChangeText={(text) => setPersonal("state")(text.toUpperCase())}
-          autoCapitalize="characters"
-          maxLength={2}
+          label="Celular (WhatsApp)"
+          value={personalData.phoneNumber}
+          onChangeText={setPersonal("phoneNumber")}
+          error={personalError("phoneNumber")}
+          keyboardType="phone-pad"
+          autoComplete="tel"
           editable={!isPending}
-          style={styles.flex1}
         />
+        <Field
+          label="CPF"
+          placeholder="000.000.000-00"
+          value={personalData.cpf}
+          onChangeText={(text) => setPersonal("cpf")(formatCpf(text))}
+          error={personalError("cpf")}
+          maxLength={14}
+          keyboardType="number-pad"
+          editable={!isPending}
+        />
+
+        <SectionLabel style={{ marginTop: 6 }}>ENDEREÇO</SectionLabel>
+        <Field
+          label="CEP"
+          value={personalData.postalCode}
+          onChangeText={setPersonal("postalCode")}
+          error={personalError("postalCode")}
+          keyboardType="number-pad"
+          autoComplete="postal-code"
+          editable={!isPending}
+        />
+        <View style={styles.row}>
+          <Field
+            label="Rua"
+            containerStyle={{ flex: 2.2 }}
+            value={personalData.street}
+            onChangeText={setPersonal("street")}
+          error={personalError("street")}
+            autoComplete="street-address"
+            editable={!isPending}
+          />
+          <Field
+            label="Número"
+            containerStyle={{ flex: 1 }}
+            value={personalData.number}
+            onChangeText={setPersonal("number")}
+          error={personalError("number")}
+            keyboardType="number-pad"
+            editable={!isPending}
+          />
+        </View>
+        <Field
+          label="Complemento"
+          placeholder="Opcional"
+          value={personalData.additionalInfo}
+          onChangeText={setPersonal("additionalInfo")}
+          error={personalError("additionalInfo")}
+          editable={!isPending}
+        />
+        <Field
+          label="Bairro"
+          value={personalData.neighborhood}
+          onChangeText={setPersonal("neighborhood")}
+          error={personalError("neighborhood")}
+          editable={!isPending}
+        />
+        <View style={styles.row}>
+          <Field
+            label="Cidade"
+            containerStyle={{ flex: 2.2 }}
+            value={personalData.city}
+            onChangeText={setPersonal("city")}
+          error={personalError("city")}
+            editable={!isPending}
+          />
+          <Field
+            label="Estado"
+            containerStyle={{ flex: 1 }}
+            value={personalData.state}
+            onChangeText={setPersonal("state")}
+          error={personalError("state")}
+            autoCapitalize="characters"
+            maxLength={2}
+            editable={!isPending}
+          />
+        </View>
       </View>
-    </View>
+    </>
   );
 
+  const plate = normalizePlate(vehicleData.licensePlate);
   const renderVehicleStep = () => (
-    <View style={styles.form}>
-      <Text style={styles.title}>CADASTRO VEÍCULO</Text>
-
-      <Field
-        placeholder="PLACA"
-        maxLength={8}
-        value={vehicleData.licensePlate}
-        onChangeText={(text) => setVehicle("licensePlate")(text.toUpperCase())}
-        autoCapitalize="characters"
-        editable={!isPending}
-      />
-      <Field
-        placeholder="FABRICANTE"
-        value={vehicleData.brand}
-        onChangeText={setVehicle("brand")}
-        editable={!isPending}
-      />
-      <Field
-        placeholder="MODELO"
-        value={vehicleData.model}
-        onChangeText={setVehicle("model")}
-        editable={!isPending}
-      />
-      <Field
-        placeholder="ANO"
-        maxLength={4}
-        value={vehicleData.year}
-        onChangeText={setVehicle("year")}
-        keyboardType="numeric"
-        editable={!isPending}
-        style={styles.yearField}
-      />
-    </View>
+    <>
+      <View style={styles.intro}>
+        <Eyebrow>CADASTRO</Eyebrow>
+        <ScreenTitle>Seu carro</ScreenTitle>
+        <Text style={styles.lead}>O histórico fica ligado à placa. Confira se está certa.</Text>
+      </View>
+      <View style={{ alignItems: "center" }}>
+        <Placa placa={plate || "ABC1D23"} vazia={!plate} />
+      </View>
+      <View style={[styles.form, { gap: 14 }]}>
+        <Field
+          label="Placa"
+          hint="Placa nova (Mercosul) ou antiga. Só letras e números."
+          value={vehicleData.licensePlate}
+          onChangeText={setVehicle("licensePlate")}
+          error={vehicleError("licensePlate")}
+          autoCapitalize="characters"
+          maxLength={8}
+          inputStyle={styles.plateInput}
+          editable={!isPending}
+        />
+        <View style={styles.row}>
+          <Field
+            label="Fabricante"
+            containerStyle={{ flex: 1 }}
+            value={vehicleData.brand}
+            onChangeText={setVehicle("brand")}
+          error={vehicleError("brand")}
+            editable={!isPending}
+          />
+          <Field
+            label="Modelo"
+            containerStyle={{ flex: 1 }}
+            value={vehicleData.model}
+            onChangeText={setVehicle("model")}
+          error={vehicleError("model")}
+            editable={!isPending}
+          />
+        </View>
+        <Field
+          label="Ano"
+          containerStyle={{ width: "50%" }}
+          value={vehicleData.year}
+          onChangeText={setVehicle("year")}
+          error={vehicleError("year")}
+          keyboardType="number-pad"
+          maxLength={4}
+          editable={!isPending}
+        />
+        <Field
+          label="Cor"
+          placeholder="Opcional"
+          value={vehicleData.color}
+          onChangeText={setVehicle("color")}
+          error={vehicleError("color")}
+          maxLength={30}
+          editable={!isPending}
+        />
+      </View>
+    </>
   );
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { paddingTop: insets.top + Spacing.md }]}
+      style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <StepProgress step={currentStep} total={TOTAL_STEPS} />
-
-      <View style={styles.skipRow}>
-        {currentStep === 1 && (
-          <TouchableOpacity
-            onPress={() => router.replace("/(auth)/login")}
-            hitSlop={12}
-          >
-            <Text style={styles.skipText}>Pular</Text>
-          </TouchableOpacity>
-        )}
+      <View style={[styles.top, { paddingTop: insets.top + 20 }]}>
+        <StepHeader step={currentStep} total={TOTAL_STEPS} onBack={handleBack} />
       </View>
 
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
+      {/* key: cada etapa abre do topo. */}
+      <FormScrollView
+        key={currentStep}
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
       >
         {currentStep === 1 && renderAccountStep()}
         {currentStep === 2 && renderPersonalStep()}
         {currentStep === 3 && renderVehicleStep()}
-      </ScrollView>
+      </FormScrollView>
 
-      {currentStep > 1 && (
-        <View style={{ paddingBottom: insets.bottom + Spacing.lg }}>
-          <StepNav
-            onBack={handleBack}
-            onNext={handleNext}
-            nextLabel={currentStep === TOTAL_STEPS ? "Concluir" : "Avançar"}
-            loading={isPending}
-          />
-        </View>
-      )}
+      <View style={[styles.actions, { paddingBottom: insets.bottom + 24 }]}>
+        {currentStep === 1 ? (
+          <Button title="Continuar" onPress={handleNext} />
+        ) : (
+          <View style={styles.actionRow}>
+            <Button
+              title="Voltar"
+              variant="outline"
+              onPress={handleBack}
+              disabled={isPending}
+              style={{ flex: 1 }}
+            />
+            <Button
+              title={currentStep === TOTAL_STEPS ? "Concluir" : "Continuar"}
+              onPress={handleNext}
+              loading={isPending}
+              style={{ flex: 2 }}
+            />
+          </View>
+        )}
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -439,78 +562,51 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  skipRow: {
-    minHeight: 40,
-    alignItems: "flex-end",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.lg,
-    marginTop: Spacing.md,
+  top: {
+    paddingHorizontal: 24,
   },
-  skipText: {
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.bold,
-    color: Colors.textLight,
+  scroll: {
+    paddingHorizontal: 24,
+    paddingTop: 22,
+    paddingBottom: 16,
+    gap: 22,
   },
-  scrollView: {
-    flex: 1,
+  intro: {
+    gap: 8,
   },
-  scrollContent: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xl,
+  lead: {
+    fontFamily: Fonts.regular,
+    fontSize: 16,
+    lineHeight: 23,
+    color: Colors.textSecondary,
   },
   form: {
-    gap: Spacing.md,
-  },
-  title: {
-    fontSize: FontSizes.xxl,
-    fontWeight: FontWeights.bold,
-    color: Colors.textPrimary,
-    textAlign: "center",
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.xl,
-  },
-  subtitle: {
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.sm,
+    gap: 16,
   },
   row: {
     flexDirection: "row",
-    gap: Spacing.sm,
-  },
-  flex1: {
-    flex: 1,
-  },
-  flex3: {
-    flex: 3,
-  },
-  yearField: {
-    marginTop: Spacing.sm,
-  },
-  termsBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.ink,
-    borderRadius: BorderRadius.sm,
-    paddingVertical: Spacing.md - 2,
-    paddingHorizontal: Spacing.md,
+    gap: 12,
   },
   termsText: {
-    flex: 1,
-    textAlign: "center",
-    color: "#FFFFFF",
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.medium,
+    fontFamily: Fonts.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    color: Colors.ink,
   },
-  termsCheckbox: {
-    width: 32,
-    height: 32,
-    borderRadius: BorderRadius.xs,
-    backgroundColor: "#E6E6E6",
-    alignItems: "center",
-    justifyContent: "center",
+  termsLink: {
+    fontFamily: Fonts.bold,
+    color: Colors.primary,
   },
-  advanceButton: {
-    marginTop: Spacing.lg,
+  plateInput: {
+    fontFamily: Fonts.subtitle,
+    letterSpacing: 2,
+  },
+  actions: {
+    paddingHorizontal: 24,
+    paddingTop: 12,
+  },
+  actionRow: {
+    flexDirection: "row",
+    gap: 12,
   },
 });

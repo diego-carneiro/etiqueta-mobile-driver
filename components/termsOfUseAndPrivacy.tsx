@@ -4,10 +4,11 @@ import {
   Text,
   View,
   ScrollView,
-  TouchableOpacity,
   StatusBar,
 } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Colors, Fonts } from "@/src/constants/Styles";
+import { BackButton, ScreenTitle } from "@/components/ui";
 
 interface TermsOfUseAndPrivacyProps {
   onBack: () => void;
@@ -18,19 +19,13 @@ export default function TermsOfUseAndPrivacy({
 }: TermsOfUseAndPrivacyProps) {
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <StatusBar barStyle="dark-content" backgroundColor={Colors.background} />
 
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={onBack}
-          style={styles.backButton}
-          activeOpacity={0.7}
-          accessibilityLabel="Voltar para a tela anterior"
-        >
-          <Text style={styles.backIcon}>‹</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Avisos Legais</Text>
-        <View style={styles.headerRightSpacer} />
+        <BackButton onPress={onBack} />
+        <ScreenTitle size={22} style={styles.headerTitle}>
+          Termos de uso
+        </ScreenTitle>
       </View>
 
       <ScrollView
@@ -290,73 +285,58 @@ export default function TermsOfUseAndPrivacy({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.background,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: "#FFFFFF",
-  },
-  backButton: {
-    padding: 8,
-    width: 44,
-    alignItems: "flex-start",
-  },
-  backIcon: {
-    fontSize: 36,
-    lineHeight: 38,
-    color: "#2B2C31",
-    fontWeight: "700",
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 14,
+    backgroundColor: Colors.background,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#1F1F1F",
-    flex: 1,
-    textAlign: "center",
-  },
-  headerRightSpacer: {
-    width: 44,
+    letterSpacing: 0.88,
   },
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.background,
   },
   contentContainer: {
-    padding: 16,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingBottom: 24,
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 8,
+    backgroundColor: Colors.surface,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: "#2B2C31",
-    padding: 20,
+    borderColor: Colors.border,
+    padding: 18,
     marginBottom: 20,
   },
   cardTitle: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#1F1F1F",
-    marginBottom: 16,
+    fontFamily: Fonts.title,
+    fontSize: 18,
+    textTransform: "uppercase",
+    color: Colors.ink,
+    marginBottom: 14,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#DADADA",
+    borderBottomColor: Colors.divider,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#1F1F1F",
-    marginTop: 20,
+    fontFamily: Fonts.subtitle,
+    fontSize: 15,
+    color: Colors.ink,
+    marginTop: 18,
     marginBottom: 8,
   },
   paragraph: {
+    fontFamily: Fonts.regular,
     fontSize: 14,
     lineHeight: 22,
-    color: "#5C5C5C",
+    color: Colors.textSecondary,
     marginBottom: 12,
   },
   bulletList: {
@@ -364,17 +344,18 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   listItem: {
+    fontFamily: Fonts.regular,
     fontSize: 14,
     lineHeight: 22,
-    color: "#5C5C5C",
+    color: Colors.textSecondary,
     marginBottom: 8,
   },
   bold: {
-    fontWeight: "700",
-    color: "#1F1F1F",
+    fontFamily: Fonts.bold,
+    color: Colors.ink,
   },
   highlight: {
-    color: "#3B64B0",
+    color: Colors.primary,
     marginTop: 8,
   },
 });

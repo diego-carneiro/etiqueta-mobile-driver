@@ -1,205 +1,280 @@
 import React from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
+import { Colors, Fonts } from "@/src/constants/Styles";
 import {
-  Colors,
-  Spacing,
-  FontSizes,
-  FontWeights,
-} from "@/src/constants/Styles";
-import { OutlinedBox } from "@/components/ui";
+  Card,
+  ErrorState,
+  Eyebrow,
+  ICONS,
+  Icon,
+  ScreenTitle,
+  SectionLabel,
+  StatusPill,
+  getTrocaStatus,
+  TopBar,
+  pullToRefresh,
+  useScrolled,
+} from "@/components/ui";
 import { useCurrentCustomer } from "@/src/api/hooks/useCustomer";
+import { useRefreshByUser } from "@/src/api/hooks/useRefreshByUser";
+import { getApiErrorMessage } from "@/src/api/errors";
+import { ApprovalStatus } from "@/src/api/types/enums";
 import {
-  getMainVehicle,
-  getSortedLabels,
-  getSoonestItem,
+  describeLabelItem,
   formatDate,
+  formatKm,
+  getMainVehicle,
+  getNextChange,
+  getSortedLabels,
+  getVehicleName,
 } from "@/src/utils/vehicleMaintenance";
-import type { Label } from "@/src/api/services/labelsService";
 
-/** Quantas etiquetas aparecem na linha do tempo (a lista abaixo traz todas). */
+/** A linha do tempo mostra a próxima revisão + as 3 últimas trocas. */
 const TIMELINE_LIMIT = 3;
-
-type TimelineEntry = {
-  id: string;
-  date: string;
-  title: string;
-  upcoming: boolean;
-};
-
-const describeLabel = (label: Label) =>
-  label.itemsApplied
-    ?.map((item) => item.maintenanceTypeName)
-    .filter(Boolean)
-    .join(" / ") || "Manutenção";
-
-const toEntry = (label: Label): TimelineEntry => ({
-  id: label.id,
-  date: formatDate(label.createdAt),
-  title: describeLabel(label),
-  upcoming: false,
-});
+const MARKER = 28;
 
 export default function HistoryScreen() {
-  const insets = useSafeAreaInsets();
+  const { scrolled, ...scrollProps } = useScrolled();
   const { vehicleId } = useLocalSearchParams<{ vehicleId?: string }>();
-  const { data: customer, isLoading } = useCurrentCustomer();
+  const { data: customer, isLoading, isError, error, refetch, isRefetching } =
+    useCurrentCustomer();
+  const { isRefetchingByUser, refetchByUser } = useRefreshByUser(refetch);
 
   const vehicle = vehicleId
     ? customer?.vehicles?.find((v) => v.id === vehicleId)
     : getMainVehicle(customer);
+  const labels = getSortedLabels(vehicle);
+  const next = getNextChange(vehicle);
+  const pending = vehicle?.approvalStatus === ApprovalStatus.WaitingApproval;
+  const status = getTrocaStatus(next.days, { pendente: pending });
+  const recent = labels.slice(0, TIMELINE_LIMIT);
+  const showNext = !!next.date;
 
-  const sortedLabels = getSortedLabels(vehicle);
-  const entries = sortedLabels.map(toEntry);
-
-  const timeline: TimelineEntry[] = entries.slice(0, TIMELINE_LIMIT);
-  const soonestItem = getSoonestItem(sortedLabels[0]);
-  if (soonestItem?.nextChangeDate) {
-    timeline.unshift({
-      id: "upcoming",
-      date: formatDate(soonestItem.nextChangeDate),
-      title: "Próxima revisão",
-      upcoming: true,
-    });
-  }
-
-  if (isLoading || !vehicle || entries.length === 0) {
-    return (
-      <View style={styles.centered}>
-        {isLoading ? (
-          <ActivityIndicator color={Colors.primary} size="large" />
-        ) : (
-          <Text style={styles.emptyText}>
-            {!vehicle
-              ? "Nenhum veículo cadastrado ainda."
-              : "Nenhuma etiqueta registrada para este veículo."}
-          </Text>
-        )}
-      </View>
-    );
-  }
+  const eyebrow = [getVehicleName(vehicle).toUpperCase(), vehicle?.licensePlate]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.timeline}>
-          {timeline.map((entry, index) => {
-            const isLast = index === timeline.length - 1;
-            return (
-              <View key={entry.id} style={styles.timelineItem}>
-                <View style={styles.markerColumn}>
-                  {entry.upcoming ? (
-                    <View style={styles.diamond} />
-                  ) : (
-                    <View style={styles.dot} />
-                  )}
-                  {!isLast && <View style={styles.line} />}
-                </View>
-                <Text style={styles.timelineText}>
-                  <Text style={styles.timelineDate}>{entry.date}</Text>
-                  {"   "}
-                  {entry.title}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
+    <View style={styles.container}>
+      <TopBar offset={20} divider={scrolled} style={{ gap: 6 }}>
+        {!!eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+        <ScreenTitle>Histórico</ScreenTitle>
+      </TopBar>
 
-        <View style={styles.cards}>
-          {entries.map((entry) => (
-            <OutlinedBox key={entry.id}>
-              <Text style={styles.cardText}>
-                {entry.date} {entry.title}
-              </Text>
-            </OutlinedBox>
-          ))}
-        </View>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={pullToRefresh(isRefetchingByUser, refetchByUser)}
+        {...scrollProps}
+      >
+
+        {isLoading ? (
+          <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 80 }} />
+        ) : isError && !customer ? (
+          <ErrorState
+            message={getApiErrorMessage(error, "Não foi possível carregar o histórico.")}
+            onRetry={() => refetch()}
+            retrying={isRefetching}
+          />
+        ) : labels.length === 0 ? (
+          <Card radius={20} style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>
+              {vehicle ? "Nenhuma troca ainda" : "Nenhum carro cadastrado"}
+            </Text>
+            <Text style={styles.emptyText}>
+              {vehicle
+                ? "As trocas feitas nas lojas parceiras aparecem aqui."
+                : "Seu carro aparece aqui assim que for cadastrado."}
+            </Text>
+          </Card>
+        ) : (
+          <>
+            <Card radius={20} style={styles.timelineCard}>
+              <SectionLabel>LINHA DO TEMPO</SectionLabel>
+              <View>
+                {showNext && (
+                  <View style={styles.timelineItem}>
+                    {recent.length > 0 && <View style={styles.line} />}
+                    <View style={styles.marker}>
+                      <View style={[styles.diamond, { backgroundColor: status.cor }]} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemTitle}>Próxima revisão</Text>
+                      <Text style={styles.itemSub}>
+                        {next.date}
+                        {next.km ? ` ou ${next.km}` : ""}
+                      </Text>
+                    </View>
+                    <StatusPill status={status} />
+                  </View>
+                )}
+                {recent.map((label, index) => (
+                  <View key={label.id} style={styles.timelineItem}>
+                    {index < recent.length - 1 && <View style={styles.line} />}
+                    <View style={[styles.marker, styles.doneMarker]}>
+                      <Icon d={ICONS.check} size={16} color={Colors.statusOk} strokeWidth={3} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemTitle}>Manutenção feita</Text>
+                      <Text style={styles.itemSub}>
+                        {[formatDate(label.createdAt), label.companyName]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </Card>
+
+            <SectionLabel>TODAS AS TROCAS</SectionLabel>
+            <View style={{ gap: 12 }}>
+              {labels.map((label) => (
+                <Card key={label.id} radius={18} style={styles.trocaCard}>
+                  <View style={styles.trocaTop}>
+                    <Text style={styles.trocaDate}>{formatDate(label.createdAt)}</Text>
+                    <Text style={styles.trocaKm}>{formatKm(label.mileage)}</Text>
+                  </View>
+                  {!!label.companyName && (
+                    <Text style={styles.trocaStore}>{label.companyName}</Text>
+                  )}
+                  <View style={styles.chips}>
+                    {(label.itemsApplied ?? []).map((item) => (
+                      <View key={item.id} style={styles.chip}>
+                        <Icon d={ICONS.check} size={12} color={Colors.primary} strokeWidth={3.4} />
+                        <Text style={styles.chipText}>{describeLabelItem(item)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </Card>
+              ))}
+            </View>
+          </>
+        )}
       </ScrollView>
     </View>
   );
 }
-
-const MARKER = 34;
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
-  centered: {
-    flex: 1,
-    backgroundColor: Colors.background,
-    alignItems: "center",
-    justifyContent: "center",
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 12,
+    gap: 16,
   },
-  emptyText: {
-    fontSize: FontSizes.md,
-    color: Colors.textSecondary,
-    textAlign: "center",
-    paddingHorizontal: Spacing.lg,
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xxl,
-    paddingBottom: Spacing.xl,
-  },
-
-  timeline: {
-    paddingLeft: Spacing.md,
+  timelineCard: {
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    gap: 10,
   },
   timelineItem: {
     flexDirection: "row",
-    minHeight: 120,
-  },
-  markerColumn: {
-    width: MARKER,
     alignItems: "center",
-    marginRight: Spacing.md,
-  },
-  dot: {
-    width: MARKER,
-    height: MARKER + 4,
-    borderRadius: MARKER / 2,
-    backgroundColor: Colors.success,
-  },
-  diamond: {
-    width: MARKER - 10,
-    height: MARKER - 10,
-    marginVertical: 5,
-    backgroundColor: Colors.error,
-    transform: [{ rotate: "45deg" }],
+    gap: 14,
+    paddingBottom: 14,
   },
   line: {
-    flex: 1,
+    position: "absolute",
+    left: 13,
+    top: MARKER,
+    bottom: 0,
     width: 2,
+    backgroundColor: Colors.border,
+  },
+  marker: {
+    width: MARKER,
+    height: MARKER,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  doneMarker: {
+    borderRadius: MARKER / 2,
     backgroundColor: Colors.ink,
   },
-  timelineText: {
-    flex: 1,
-    fontSize: FontSizes.md,
-    color: Colors.textPrimary,
-    paddingTop: 8,
+  diamond: {
+    width: 17,
+    height: 17,
+    borderWidth: 2,
+    borderColor: Colors.ink,
+    transform: [{ rotate: "45deg" }],
   },
-  timelineDate: {
-    fontWeight: FontWeights.regular,
+  itemTitle: {
+    fontFamily: Fonts.bold,
+    fontSize: 15,
+    color: Colors.ink,
   },
-
-  cards: {
-    marginTop: Spacing.xl,
-    gap: Spacing.lg,
-  },
-  cardText: {
-    fontSize: FontSizes.md,
+  itemSub: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
     color: Colors.textSecondary,
+  },
+  trocaCard: {
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  trocaTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+    gap: 12,
+  },
+  trocaDate: {
+    fontFamily: Fonts.title,
+    fontSize: 18,
+    letterSpacing: 0.36,
+    color: Colors.ink,
+  },
+  trocaKm: {
+    fontFamily: Fonts.bold,
+    fontSize: 13,
+    color: Colors.textSecondary,
+  },
+  trocaStore: {
+    fontFamily: Fonts.regular,
+    fontSize: 14,
+    color: Colors.textSecondary,
+  },
+  chips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: Colors.brandLight,
+  },
+  chipText: {
+    fontFamily: Fonts.bold,
+    fontSize: 13,
+    color: Colors.ink,
+  },
+  emptyCard: {
+    padding: 20,
+    gap: 6,
+    alignItems: "center",
+  },
+  emptyTitle: {
+    fontFamily: Fonts.title,
+    fontSize: 18,
+    color: Colors.ink,
+    textTransform: "uppercase",
+  },
+  emptyText: {
+    fontFamily: Fonts.regular,
+    fontSize: 15,
+    color: Colors.textSecondary,
+    textAlign: "center",
   },
 });

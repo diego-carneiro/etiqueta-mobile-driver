@@ -1,38 +1,44 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import { Colors } from '@/src/constants/Styles';
 
-const LOGO = require('../assets/images/logo.png');
-const LOGO_ASPECT_RATIO = 1800 / 964;
+// Deve bater com "imageWidth" do expo-splash-screen no app.json.
+const LOGO_WIDTH = 160;
 
-// Deve bater com "imageWidth" do plugin expo-splash-screen no app.json.
-// O Android 12+ recorta o ícone da splash nativa em um círculo de 192dp,
-// por isso a splash nativa não pode ser maior; esta tela assume a partir dela
-// no mesmo tamanho (sem salto visual) e amplia a logo.
-const NATIVE_SPLASH_LOGO_WIDTH = 172;
+const LOGO = require('../assets/images/brand/ed-logo-vertical-claro.png');
+const LOGO_ASPECT_RATIO = 480 / 257;
 
+/**
+ * Splash (prancha 1): fundo #121CFA e logo vertical claro com 160 dp,
+ * centralizado. A splash nativa (app.json) usa a mesma imagem e largura,
+ * então a troca para esta tela não tem salto visual.
+ */
 export default function Splash() {
-  const { width: screenWidth } = useWindowDimensions();
-  const logoWidth = Math.min(screenWidth * 0.8, 420);
-  const scale = useRef(new Animated.Value(NATIVE_SPLASH_LOGO_WIDTH / logoWidth)).current;
+  const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    Animated.timing(scale, {
-      toValue: 1,
-      duration: 450,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [scale]);
+    // Leve "respiração" do logo enquanto o app prepara sessão e fontes.
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, { toValue: 0.7, duration: 700, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
 
   return (
     <View style={styles.container} onLayout={() => SplashScreen.hideAsync().catch(() => {})}>
+      <StatusBar style="light" />
       <Animated.Image
         source={LOGO}
         style={{
-          width: logoWidth,
-          height: logoWidth / LOGO_ASPECT_RATIO,
-          transform: [{ scale }],
+          width: LOGO_WIDTH,
+          height: LOGO_WIDTH / LOGO_ASPECT_RATIO,
+          opacity,
         }}
         resizeMode="contain"
       />
@@ -43,7 +49,7 @@ export default function Splash() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
